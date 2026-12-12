@@ -1,0 +1,24 @@
+name: Switch Telegram proxy
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - '.github/workflows/switch-proxy.yml'
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confirm the plan was not granted twice
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: 45.15.179.195
+          username: root
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          command_timeout: 2m
+          script: |
+            docker exec infra-postgres-1 sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT p.status, p.amount, u.plan, u.caspers_balance, u.\"planExpiresAt\" FROM \"Payment\" p JOIN \"User\" u ON u.id=p.\"userId\" WHERE p.\"createdAt\" > NOW() - INTERVAL '\''2 days'\'' ORDER BY p.\"createdAt\";"'
+            echo "=== support bot ==="
+            docker logs --tail 8 infra-support-bot-1 2>&1 | cut -c1-160
+            echo DONE

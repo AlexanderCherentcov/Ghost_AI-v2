@@ -11,9 +11,19 @@ import { CasperCoin } from '@/components/icons';
 import { useAuthStore } from '@/store/auth.store';
 import { useChatStore } from '@/store/chat.store';
 import { useUIStore } from '@/store/ui.store';
+import { inboxUnreadTotal, useInboxStore } from '@/store/inbox.store';
 import { api, type Chat } from '@/lib/api';
 import { useToast } from '@/components/ui/Toast';
 import { truncate, formatNumber, cn } from '@/lib/utils';
+
+function BellIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M18 8a6 6 0 1 0-12 0c0 7-3 7-3 7h18s-3 0-3-7" />
+      <path d="M13.7 21a2 2 0 0 1-3.4 0" />
+    </svg>
+  );
+}
 
 function groupChats(chats: Chat[]) {
   const now = Date.now();
@@ -38,6 +48,8 @@ function groupChats(chats: Chat[]) {
 export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
+  const unread = useInboxStore(inboxUnreadTotal);
+  const inboxActive = pathname === '/inbox' || pathname.startsWith('/inbox/');
   const { user } = useAuthStore();
   const { chats, activeChat, addChat, updateChat, removeChat } = useChatStore();
   const { sidebarOpen, toggleSidebar } = useUIStore();
@@ -250,6 +262,29 @@ export function Sidebar() {
           <PlusIcon size={16} className="flex-shrink-0" />
           {sidebarOpen && <span>Новый чат</span>}
         </button>
+      </div>
+
+      <div className="px-3 mb-2">
+        <Link
+          href="/inbox"
+          className={cn(
+            'w-full flex items-center transition-all hover:opacity-100 relative',
+            inboxActive ? 'opacity-100' : 'opacity-70',
+            sidebarOpen ? 'gap-2 justify-start px-2.5 py-2' : 'justify-center p-2.5'
+          )}
+          style={{ color: inboxActive ? 'var(--accent)' : 'var(--text-primary)' }}
+          aria-label={unread > 0 ? `Сообщения, ${unread} новых` : 'Сообщения'}
+        >
+          <span className="relative flex-shrink-0">
+            <BellIcon />
+            {unread > 0 && (
+              <span className="absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-accent text-white text-[9px] leading-4 font-semibold text-center">
+                {unread > 9 ? '9+' : unread}
+              </span>
+            )}
+          </span>
+          {sidebarOpen && <span className="text-[13.5px] font-medium">Сообщения</span>}
+        </Link>
       </div>
 
       {/* Галерея — публичная витрина одобренных работ пользователей */}

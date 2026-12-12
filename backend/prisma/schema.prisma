@@ -112,6 +112,7 @@ model User {
   supportTickets     SupportTicket[]
   galleryItems       GalleryItem[]
   galleryLikes       GalleryLike[]
+  inboxCursor        InboxCursor?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -300,6 +301,26 @@ model SupportMessage {
   createdAt DateTime          @default(now())
 
   @@index([ticketId, createdAt])
+}
+
+// Ответ поддержки и новости читаются на сайте в одном разделе.
+// Курсор — до какого момента человек уже открывал вкладку.
+model InboxCursor {
+  userId        String    @id
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  supportReadAt DateTime?
+  newsReadAt    DateTime?
+}
+
+// Общие для всех новости и сообщения о техработах. Пишет админ-бот.
+model SiteNotice {
+  id        String   @id @default(cuid())
+  kind      String   // 'news' | 'maintenance'
+  title     String
+  body      String   @db.Text
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
 }
 
 // ─── Галерея работ пользователей ───────────────────────────────────────────

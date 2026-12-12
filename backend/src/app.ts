@@ -27,6 +27,7 @@ import adminRoutes from './routes/admin.js';
 import plansRoutes from './routes/plans.js';
 import dispatchRoutes from './routes/dispatch.js';
 import maintenanceRoutes from './routes/maintenance.js';
+import inboxRoutes from './routes/inbox.js';
 
 import { startVisionWorker } from './workers/vision.worker.js';
 import { startSoundWorker } from './workers/sound.worker.js';
@@ -145,6 +146,7 @@ export async function buildApp() {
   await fastify.register(generateRoutes, { prefix: '/api' });
   await fastify.register(promoRoutes, { prefix: '/api' });
   await fastify.register(supportRoutes, { prefix: '/api' });
+  await fastify.register(inboxRoutes, { prefix: '/api' });
   await fastify.register(galleryRoutes, { prefix: '/api' });
   await fastify.register(adminRoutes,   { prefix: '/api' });
   await fastify.register(plansRoutes,    { prefix: '/api' });

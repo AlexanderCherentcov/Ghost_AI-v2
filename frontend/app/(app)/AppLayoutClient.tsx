@@ -10,6 +10,7 @@ import { useChatStore } from '@/store/chat.store';
 import { useUIStore } from '@/store/ui.store';
 import { api, setAccessToken } from '@/lib/api';
 import { connectWS } from '@/lib/socket';
+import { useInboxStore } from '@/store/inbox.store';
 
 export function AppLayoutClient({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -35,10 +36,24 @@ export function AppLayoutClient({ children }: { children: React.ReactNode }) {
     if (loadedChatsForRef.current === user.id) return; // уже загружено для этого пользователя
     loadedChatsForRef.current = user.id;
     api.chats.list().then(({ chats }) => setChats(chats)).catch(() => {});
+    void useInboxStore.getState().refresh();
     // Логин кладёт в стор снимок пользователя до начисления баланса. Без этого
     // сайдбар показывает 0, пока не отправится первое сообщение (там свой refreshUser).
     void useAuthStore.getState().refreshUser();
   }, [user?.id, accessToken]);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    const pull = () => {
+      if (document.visibilityState === 'visible') void useInboxStore.getState().refresh();
+    };
+    const timer = setInterval(pull, 20_000);
+    document.addEventListener('visibilitychange', pull);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', pull);
+    };
+  }, [user?.id]);
 
   // ── Telegram Mini App: сигнал готовности + разворачивание на весь экран ──
   useEffect(() => {

@@ -72,7 +72,7 @@ export function registerSupportHandlers(bot: Bot): void {
     try {
       const { data } = await api.post(`/support/tickets/${ticket.id}/reply`, { text: ctx.message.text });
       if (!data.ok && data.reason === 'no_telegram_id') {
-        await ctx.reply('ℹ️ Ответ сохранён. У пользователя нет Telegram — он увидит его в окне поддержки на сайте.');
+        await ctx.reply('ℹ️ Ответ сохранён. У пользователя нет Telegram — он увидит его на сайте в разделе «Сообщения», вкладка «Поддержка».');
       }
     } catch (err: any) {
       await ctx.reply(`❌ Не удалось отправить ответ: ${apiErrorMessage(err)}`);

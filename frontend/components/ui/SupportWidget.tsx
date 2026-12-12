@@ -1,14 +1,17 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/store/auth.store';
+import { inboxUnreadTotal, useInboxStore } from '@/store/inbox.store';
 
 type ThreadMessage = { id: string; direction: 'IN' | 'OUT'; text: string; createdAt: string };
 
 export function SupportWidget() {
   const { user } = useAuthStore();
+  const unread = useInboxStore(inboxUnreadTotal);
   const [open, setOpen]       = useState(false);
   const [message, setMessage] = useState('');
   const [email, setEmail]     = useState('');
@@ -45,6 +48,13 @@ export function SupportWidget() {
   }
 
   useEffect(() => {
+    if (!user) return;
+    void useInboxStore.getState().refresh();
+    const timer = setInterval(() => void useInboxStore.getState().refresh(), 20_000);
+    return () => clearInterval(timer);
+  }, [user]);
+
+  useEffect(() => {
     if (!open || !user) return;
     let stop = false;
     async function load() {
@@ -66,20 +76,34 @@ export function SupportWidget() {
 
   return (
     <>
-      {/* Плавающая кнопка */}
+      {user ? (
+        <Link
+          href="/inbox"
+          className="fixed right-4 sm:right-6 z-40 w-12 h-12 rounded-full bg-accent shadow-lg shadow-accent/30 flex items-center justify-center hover:scale-110 transition-transform"
+          style={{ bottom: 'max(1.5rem, calc(env(safe-area-inset-bottom) + 0.75rem))' }}
+          aria-label={unread > 0 ? `Сообщения, ${unread} новых` : 'Сообщения'}
+        >
+          <img src="/ghostline-logo-icon-sm.png" alt="" className="w-7 h-7 rounded-[7px] object-cover" />
+          {unread > 0 && (
+            <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-white text-accent text-[10px] leading-[18px] font-semibold text-center">
+              {unread > 9 ? '9+' : unread}
+            </span>
+          )}
+        </Link>
+      ) : (
       <button
         onClick={() => setOpen(true)}
-        className="fixed right-6 z-40 w-12 h-12 rounded-full bg-accent shadow-lg shadow-accent/30 flex items-center justify-center hover:scale-110 transition-transform"
-        // На iPhone с индикатором «домой» кнопка садилась прямо на него — учитываем safe-area.
+        className="fixed right-4 sm:right-6 z-40 w-12 h-12 rounded-full bg-accent shadow-lg shadow-accent/30 flex items-center justify-center hover:scale-110 transition-transform"
         style={{ bottom: 'max(1.5rem, calc(env(safe-area-inset-bottom) + 0.75rem))' }}
         aria-label="Поддержка"
       >
         <img src="/ghostline-logo-icon-sm.png" alt="" className="w-7 h-7 rounded-[7px] object-cover" />
       </button>
+      )}
 
       {/* Backdrop */}
       <AnimatePresence>
-        {open && (
+        {!user && open && (
           <motion.div
             key="backdrop"
             initial={{ opacity: 0 }}
@@ -93,7 +117,7 @@ export function SupportWidget() {
 
       {/* Panel */}
       <AnimatePresence>
-        {open && (
+        {!user && open && (
           <motion.div
             key="panel"
             initial={{ opacity: 0, y: 20, scale: 0.96 }}
@@ -119,7 +143,7 @@ export function SupportWidget() {
               <div className="text-center py-4">
                 <p className="text-accent text-2xl mb-2">✓</p>
                 <p className="text-white text-sm font-medium mb-1">Сообщение отправлено!</p>
-                <p className="text-[rgba(255,255,255,0.6)] text-xs">Ответ появится здесь, если написать из аккаунта.</p>
+                <p className="text-[rgba(255,255,255,0.6)] text-xs">Если напишете из аккаунта, ответ придёт в раздел «Сообщения».</p>
                 <button
                   onClick={handleClose}
                   className="mt-4 text-sm text-accent hover:opacity-80"

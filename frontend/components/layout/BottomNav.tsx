@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
+import { inboxUnreadTotal, useInboxStore } from '@/store/inbox.store';
 
 function IconHistory({ active }: { active: boolean }) {
   return (
@@ -47,6 +48,16 @@ function IconPlans({ active }: { active: boolean }) {
   );
 }
 
+function IconInbox({ active }: { active: boolean }) {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth={active ? '2.2' : '1.6'} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M18 8a6 6 0 1 0-12 0c0 7-3 7-3 7h18s-3 0-3-7" />
+      <path d="M13.7 21a2 2 0 0 1-3.4 0" />
+    </svg>
+  );
+}
+
 function IconProfile({ active }: { active: boolean }) {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -58,16 +69,18 @@ function IconProfile({ active }: { active: boolean }) {
 }
 
 const ITEMS = [
-  { href: '/history', label: 'История',  Icon: IconHistory },
-  { href: '/chat',    label: 'Чат',      Icon: IconChat },
-  { href: '/gallery', label: 'Галерея',  Icon: IconGallery },
-  { href: '/billing', label: 'Тарифы',   Icon: IconPlans },
-  { href: '/profile', label: 'Профиль',  Icon: IconProfile },
+  { href: '/history', label: 'История', Icon: IconHistory, badge: false },
+  { href: '/chat',    label: 'Чат',     Icon: IconChat,    badge: false },
+  { href: '/gallery', label: 'Галерея', Icon: IconGallery, badge: false },
+  { href: '/inbox',   label: 'Связь',   Icon: IconInbox,   badge: true },
+  { href: '/billing', label: 'Тарифы',  Icon: IconPlans,   badge: false },
+  { href: '/profile', label: 'Профиль', Icon: IconProfile, badge: false },
 ];
 
 export function BottomNav() {
   const pathname = usePathname();
   const router = useRouter();
+  const unread = useInboxStore(inboxUnreadTotal);
 
   return (
     <nav
@@ -81,25 +94,31 @@ export function BottomNav() {
         backdropFilter: 'blur(14px)',
       }}
     >
-      {ITEMS.map(({ href, label, Icon }) => {
+      {ITEMS.map(({ href, label, Icon, badge }) => {
         const isActive = pathname === href || pathname.startsWith(`${href}/`);
         const handleClick = href === '/chat'
           ? () => { sessionStorage.setItem('newChat', '1'); router.push('/chat'); }
           : undefined;
         const itemStyle = isActive ? {} : { color: 'var(--text-secondary)' };
         const itemClass = cn(
-          'flex-1 flex flex-col items-center justify-center gap-1 py-2 transition-all relative touch-manipulation select-none',
+          'flex-1 min-w-0 flex flex-col items-center justify-center gap-1 py-2 transition-all relative touch-manipulation select-none',
           isActive ? 'text-accent' : '',
         );
+        const count = badge ? unread : 0;
         const content = (
           <>
             {isActive && (
               <span className="absolute top-0 left-1/2 -translate-x-1/2 w-6 h-[2px] rounded-full bg-accent" />
             )}
-            <span className={cn('flex items-center justify-center rounded-xl transition-all', isActive ? 'bg-[var(--accent-dim)] px-3 py-1' : 'px-2 py-1')}>
+            <span className={cn('relative flex items-center justify-center rounded-xl transition-all', isActive ? 'bg-[var(--accent-dim)] px-2.5 py-1' : 'px-1.5 py-1')}>
               <Icon active={isActive} />
+              {count > 0 && (
+                <span className="absolute -top-1 -right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-accent text-white text-[9px] leading-4 font-semibold text-center">
+                  {count > 9 ? '9+' : count}
+                </span>
+              )}
             </span>
-            <span className="text-[10px] uppercase tracking-wider">{label}</span>
+            <span className="text-[9px] min-[380px]:text-[10px] uppercase tracking-wide leading-none">{label}</span>
           </>
         );
         return handleClick ? (
@@ -108,7 +127,7 @@ export function BottomNav() {
             onClick={handleClick}
             className={itemClass}
             style={itemStyle}
-            aria-label={label}
+            aria-label={count > 0 ? `${label}, ${count} новых` : label}
           >
             {content}
           </button>
@@ -118,7 +137,7 @@ export function BottomNav() {
             href={href}
             className={itemClass}
             style={itemStyle}
-            aria-label={label}
+            aria-label={count > 0 ? `${label}, ${count} новых` : label}
           >
             {content}
           </Link>

@@ -301,6 +301,23 @@ export const api = {
       request<{ messages: Array<{ id: string; direction: 'IN' | 'OUT'; text: string; createdAt: string }> }>('/support/thread'),
   },
 
+  inbox: {
+    summary: () =>
+      request<{ supportUnread: number; newsUnread: number }>('/inbox/summary'),
+    load: () =>
+      request<{
+        support: Array<{ id: string; direction: 'IN' | 'OUT'; text: string; createdAt: string }>;
+        notices: Array<{ id: string; kind: 'news' | 'maintenance' | string; title: string; body: string; createdAt: string }>;
+        supportUnread: number;
+        newsUnread: number;
+      }>('/inbox'),
+    read: (tab: 'support' | 'news') =>
+      request<{ ok: boolean }>('/inbox/read', {
+        method: 'POST',
+        body: JSON.stringify({ tab }),
+      }),
+  },
+
   generate: {
     vision: (data: { prompt: string; chatId?: string; sourceImageUrl?: string; model?: string; imageAspectRatio?: string }) =>
       request<{ jobId: string }>('/generate/vision', {

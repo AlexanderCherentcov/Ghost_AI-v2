@@ -9,6 +9,7 @@ import { createPromoCode, deletePromoCode, normalizePromoCode, PromoError } from
 import { checkAdminSecret } from '../lib/bot-auth.js';
 import { USAGE_COUNTERS_SELECT } from '../lib/user-select.js';
 import { getMaintenanceState, setMaintenanceState } from '../lib/maintenance.js';
+import { maintenanceNotice, publishNotice } from '../services/inbox.js';
 import { moscowDayStart, moscowMonthStart } from '../lib/msk-day.js';
 import { CHAT_MODELS } from '../config/models.js';
 import {
@@ -512,7 +513,22 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
       bypassToken: active ? crypto.randomBytes(32).toString('hex') : null,
     };
     await setMaintenanceState(state);
+    const notice = maintenanceNotice(state.active, state.until);
+    await publishNotice('maintenance', notice.title, notice.body).catch((err: unknown) => {
+      request.log.error({ err }, 'не удалось записать сообщение о техработах');
+    });
     return reply.send({ ok: true, ...state });
+  });
+
+  // ── POST /api/admin/news — новость во вкладку «Новости» на сайте ───────────
+  fastify.post('/admin/news', async (request, reply) => {
+    if (!checkAdminSecret(request, reply)) return;
+    const body = z.object({
+      title: z.string().trim().min(1).max(80),
+      body: z.string().trim().min(1).max(2000),
+    }).parse(request.body);
+    const notice = await publishNotice('news', body.title, body.body);
+    return reply.send({ ok: true, id: notice.id });
   });
 };
 

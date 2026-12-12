@@ -21,6 +21,7 @@
  *   /restart <svc>  — перезапуск контейнера
  *   /logs [svc] [n] — последние N строк логов
  *   /sys            — CPU / RAM контейнеров
+ *   /news                           — новость во вкладку «Новости» на сайте
  *   /maintenance                    — статус тех.работ
  *   /maintenance off                — выключить
  *   /maintenance HH:MM              — включить до HH:MM МСК сегодня (или завтра, если время уже прошло)
@@ -401,6 +402,24 @@ async function setMaintenance(ctx: any, active: boolean, until: Date | null, edi
     await ctx.reply(`❌ Ошибка: ${apiErrorMessage(err)}`);
   }
 }
+
+bot.command('news', async (ctx) => {
+  const raw = (ctx.match ?? '').trim();
+  if (!raw) {
+    await ctx.reply('Использование:\n<code>/news Заголовок</code>\nтекст новости', { parse_mode: 'HTML' });
+    return;
+  }
+  const [first, ...rest] = raw.split('\n');
+  const title = (rest.length ? first : 'Новость').slice(0, 80);
+  const body = (rest.length ? rest.join('\n').trim() : first).slice(0, 2000);
+  if (!body) { await ctx.reply('❌ Пустой текст'); return; }
+  try {
+    await api.post('/news', { title, body });
+    await ctx.reply('✅ Новость опубликована во вкладке «Новости».');
+  } catch (err: any) {
+    await ctx.reply(`❌ ${apiErrorMessage(err)}`);
+  }
+});
 
 bot.command('maintenance', async (ctx) => {
   const arg = (ctx.match ?? '').trim();

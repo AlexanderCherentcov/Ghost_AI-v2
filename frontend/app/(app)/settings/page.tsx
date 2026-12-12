@@ -34,64 +34,6 @@ const STYLES = [
   { id: 'creative', label: 'Творческий' },
 ];
 
-function SupportInlineForm({ userEmail }: { userEmail: string | null }) {
-  const [message, setMessage] = useState('');
-  const [sending, setSending] = useState(false);
-  const [sent, setSent]       = useState(false);
-  const [error, setError]     = useState('');
-
-  async function handleSend() {
-    if (!message.trim()) return;
-    setSending(true);
-    setError('');
-    try {
-      await api.support.send({ message: message.trim() });
-      setSent(true);
-      setMessage('');
-    } catch {
-      setError('Не удалось отправить. Попробуйте позже.');
-    } finally {
-      setSending(false);
-    }
-  }
-
-  if (sent) {
-    return (
-      <div className="text-center py-2">
-        <p className="text-accent font-medium mb-1">✓ Сообщение отправлено</p>
-        <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Ответим на {userEmail ?? 'ваш email'}.</p>
-        <button onClick={() => setSent(false)} className="mt-3 text-sm text-accent hover:opacity-80">
-          Написать ещё
-        </button>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-3">
-      {userEmail && (
-        <p className="text-xs" style={{ color: 'var(--text-muted)' }}>Ответ придёт на {userEmail}</p>
-      )}
-      <textarea
-        placeholder="Опишите вашу проблему или вопрос..."
-        value={message}
-        onChange={(e) => setMessage(e.target.value)}
-        rows={4}
-        className="w-full px-3 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg-input)] text-sm focus:outline-none focus:border-accent resize-none transition-colors"
-        style={{ color: 'var(--text-primary)' }}
-      />
-      {error && <p className="text-xs text-red-400">{error}</p>}
-      <button
-        onClick={handleSend}
-        disabled={sending || !message.trim()}
-        className="btn btn-primary h-10 px-5 text-sm disabled:opacity-40 w-full sm:w-auto"
-      >
-        {sending ? 'Отправка...' : 'Отправить в поддержку'}
-      </button>
-    </div>
-  );
-}
-
 export default function SettingsPage() {
   const router = useRouter();
   const { user, setUser, clearAuth } = useAuthStore();
@@ -263,11 +205,14 @@ export default function SettingsPage() {
         {/* История списания Caspers */}
         <CasperHistorySection />
 
-        {/* Support */}
-        <div className="rounded-[18px] py-7 px-[30px]" style={{ background: 'var(--panel-glass)', border: '1px solid var(--panel-glass-border)' }}>
-          <h2 className="font-display font-semibold mb-1" style={{ color: 'var(--text-primary)' }}>Поддержка</h2>
-          <p className="text-sm mb-4" style={{ color: 'var(--text-secondary)' }}>Напишите нам — ответим на ваш email</p>
-          <SupportInlineForm userEmail={user?.email ?? null} />
+        <div className="rounded-[18px] py-7 px-5 sm:px-[30px] flex flex-col sm:flex-row sm:items-center gap-4" style={{ background: 'var(--panel-glass)', border: '1px solid var(--panel-glass-border)' }}>
+          <div className="flex-1 min-w-0">
+            <h2 className="font-display font-semibold mb-1" style={{ color: 'var(--text-primary)' }}>Поддержка</h2>
+            <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Ответ приходит в раздел «Сообщения», вкладка «Поддержка».</p>
+          </div>
+          <Link href="/inbox" className="btn btn-primary h-11 px-5 text-sm shrink-0 w-full sm:w-auto">
+            Открыть сообщения
+          </Link>
         </div>
 
         {/* Опасная зона */}

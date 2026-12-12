@@ -10,7 +10,7 @@ jobs:
   inspect:
     runs-on: ubuntu-latest
     steps:
-      - name: Read payments, support, and Telegram errors
+      - name: Confirm the payment at YooKassa and Telegram
         uses: appleboy/ssh-action@v1.2.0
         with:
           host: 45.15.179.195
@@ -19,35 +19,77 @@ jobs:
           command_timeout: 3m
           script: |
             set +e
-            echo "=== proxy ==="
-            timeout 6 bash -c 'echo >/dev/tcp/45.130.254.76/8888' && echo proxy_open || echo proxy_fail
-            echo "=== tokens same? ==="
+            echo "=== user ==="
+            docker exec infra-postgres-1 sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT plan, billing, caspers_balance, caspers_monthly, \"planExpiresAt\", (\"telegramId\" IS NOT NULL) AS has_tg, (email IS NOT NULL) AS has_email FROM \"User\" WHERE id LIKE '\''cmxiwrph%'\'';"'
+            echo "=== caspers ==="
+            docker exec infra-postgres-1 sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT \"createdAt\", amount, reason FROM \"CasperTransaction\" WHERE \"userId\" LIKE '\''cmxiwrph%'\'' ORDER BY \"createdAt\" DESC LIMIT 12;"'
+            echo "=== yokassa ==="
             python3 - << 'PY'
+            import json, subprocess, urllib.request, base64
             env={}
             for line in open('/root/ghostline_v2/infra/.env', errors='ignore'):
                 if not line.strip() or line.strip().startswith('#') or '=' not in line: continue
                 k,v=line.split('=',1)
                 env[k.strip()]=v.strip().strip('"').strip("'")
-            a=env.get('ADMIN_BOT_TOKEN','')
-            s=env.get('SUPPORT_BOT_TOKEN','')
-            m=env.get('TELEGRAM_BOT_TOKEN','')
-            print('admin_set', bool(a), 'support_set', bool(s), 'main_set', bool(m))
-            print('admin_eq_support', a==s and bool(a))
-            print('admin_eq_main', a==m and bool(a))
-            p=env.get('HTTPS_PROXY') or env.get('HTTP_PROXY') or ''
-            print('proxy_set', bool(p), 'proxy_host', p.split('@')[-1] if p else '')
-            print('admins', env.get('ADMIN_IDS','')[:40])
-            print('support_group_set', bool(env.get('GHOSTLINE_SUPPORT_GROUP_ID')))
+            shop=env.get('YOKASSA_SHOP_ID','')
+            secret=env.get('YOKASSA_SECRET_KEY','')
+            print('shop_set', bool(shop), 'secret_set', bool(secret))
+            ids=subprocess.check_output(['docker','exec','infra-postgres-1','sh','-c',
+              'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tA -c "SELECT \\"yokassaId\\" || \' \' || status FROM \\"Payment\\" WHERE \\"createdAt\\" > NOW() - INTERVAL \'2 days\' ORDER BY \\"createdAt\\";"'], text=True)
+            auth=base64.b64encode(f'{shop}:{secret}'.encode()).decode()
+            for line in ids.splitlines():
+                if not line.strip(): continue
+                pid, st = line.split(' ',1)
+                req=urllib.request.Request('https://api.yookassa.ru/v3/payments/'+pid, headers={'Authorization':'Basic '+auth})
+                try:
+                    with urllib.request.urlopen(req, timeout=15) as r:
+                        data=json.load(r)
+                    print('YK', st, 'remote', data.get('status'), 'paid', data.get('paid'), 'amount', (data.get('amount') or {}).get('value'))
+                except Exception as e:
+                    print('YK', st, 'fail', type(e).__name__, str(e)[:180])
             PY
-            echo "=== payments ==="
-            docker exec infra-postgres-1 sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT p.\"createdAt\", p.status, p.\"paymentType\", p.plan, p.billing, p.amount, left(p.\"userId\",8) AS user, u.plan AS user_plan, u.\"planExpiresAt\" FROM \"Payment\" p JOIN \"User\" u ON u.id=p.\"userId\" ORDER BY p.\"createdAt\" DESC LIMIT 8;"'
-            echo "=== recent plan grants ==="
-            docker exec infra-postgres-1 sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT \"createdAt\", left(\"userId\",8) AS user, amount, reason FROM \"CasperTransaction\" WHERE reason LIKE '\''plan_grant%'\'' OR reason LIKE '\''topup%'\'' ORDER BY \"createdAt\" DESC LIMIT 8;"'
-            echo "=== support ==="
-            docker exec infra-postgres-1 sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT t.\"createdAt\", t.status, (t.\"userId\" IS NOT NULL) AS has_user, (t.\"telegramId\" IS NOT NULL) AS has_tg, (t.\"topicId\" IS NOT NULL) AS has_topic, (t.\"guestEmail\" IS NOT NULL) AS has_email, (SELECT count(*) FROM \"SupportMessage\" m WHERE m.\"ticketId\"=t.id AND m.direction='\''IN'\'') AS inn, (SELECT count(*) FROM \"SupportMessage\" m WHERE m.\"ticketId\"=t.id AND m.direction='\''OUT'\'') AS out FROM \"SupportTicket\" t ORDER BY t.\"createdAt\" DESC LIMIT 8;"'
-            echo "=== backend errors ==="
-            docker logs --since 96h infra-backend-1 2>&1 | grep -E 'AdminNotify|SupportTickets|Webhook|Telegram|YooKassa|payment' | tail -60
-            echo "=== bot errors ==="
-            docker logs --since 96h infra-support-bot-1 2>&1 | tail -30
-            docker logs --since 48h infra-admin-bot-1 2>&1 | grep -E 'Error|error|proxy|Proxy' | tail -20
+            echo "=== nginx webhook ==="
+            docker logs --since 48h infra-nginx-1 2>&1 | grep 'payments/webhook' | tail -20
+            echo "=== telegram ==="
+            python3 - << 'PY'
+            import json, urllib.request
+            env={}
+            for line in open('/root/ghostline_v2/infra/.env', errors='ignore'):
+                if not line.strip() or line.strip().startswith('#') or '=' not in line: continue
+                k,v=line.split('=',1)
+                env[k.strip()]=v.strip().strip('"').strip("'")
+            token=env.get('ADMIN_BOT_TOKEN') or ''
+            proxy=env.get('HTTPS_PROXY') or ''
+            def getme(use_proxy):
+                handlers=[]
+                if use_proxy and proxy:
+                    handlers.append(urllib.request.ProxyHandler({'http':proxy,'https':proxy}))
+                opener=urllib.request.build_opener(*handlers)
+                try:
+                    with opener.open('https://api.telegram.org/bot%s/getMe'%token, timeout=12) as r:
+                        body=r.read(120).decode()
+                    print('getMe', 'proxy' if use_proxy else 'direct', 'ok' if '"ok":true' in body.replace(' ','') else body[:80])
+                except Exception as e:
+                    print('getMe', 'proxy' if use_proxy else 'direct', type(e).__name__, str(e)[:140])
+            getme(True)
+            getme(False)
+            gid=env.get('GHOSTLINE_SUPPORT_GROUP_ID','')
+            bot_id=token.split(':',1)[0]
+            handlers=[urllib.request.ProxyHandler({'http':proxy,'https':proxy})] if proxy else []
+            opener=urllib.request.build_opener(*handlers)
+            try:
+                with opener.open('https://api.telegram.org/bot%s/getChatMember?chat_id=%s&user_id=%s'%(token,gid,bot_id), timeout=12) as r:
+                    data=json.load(r)
+                print('admin_in_support_group', data.get('ok'), (data.get('result') or {}).get('status'))
+            except Exception as e:
+                print('admin_in_support_group fail', type(e).__name__, str(e)[:180])
+            st=env.get('SUPPORT_BOT_TOKEN','')
+            sid=st.split(':',1)[0]
+            try:
+                with opener.open('https://api.telegram.org/bot%s/getChatMember?chat_id=%s&user_id=%s'%(st,gid,sid), timeout=12) as r:
+                    data=json.load(r)
+                print('support_in_group', data.get('ok'), (data.get('result') or {}).get('status'))
+            except Exception as e:
+                print('support_in_group fail', type(e).__name__, str(e)[:160])
+            PY
             echo DONE

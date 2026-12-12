@@ -129,6 +129,11 @@ export function ModelPill({
                 ...(rect.direction === 'up' ? { bottom: window.innerHeight - rect.top + 6 } : { top: rect.bottom + 6 }),
               }}
             >
+            {options.length === 0 && (
+              <p className="px-4 py-3 text-[12px]" style={{ color: 'var(--text-secondary)' }}>
+                Список моделей ещё не загрузился
+              </p>
+            )}
             {options.map((opt) => {
               const locked = !planAtLeast(userPlan, opt.minPlan) && opt.id !== 'auto';
               return (

@@ -217,6 +217,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {/* Сохраняем хэш OAuth-колбэка — в глобальную переменную window И в sessionStorage.
             window.__oauthHash переживает переключения browsing-context при COOP, которые стирают sessionStorage. */}
         <script dangerouslySetInnerHTML={{ __html: `(function(){try{if(window.location.pathname.startsWith('/auth/callback')&&window.location.hash){var h=window.location.hash;window.__oauthHash=h;try{sessionStorage.setItem('_oauthHash',h);}catch(e){}}}catch(e){}})();` }} />
+        {/* После выкладки контейнер фронтенда новый, а уже открытая вкладка
+            просит файлы прошлой сборки и получает 404. Кнопка отправки тогда
+            есть, но кода за ней нет. Один раз перезагружаем страницу.
+            Повторный провал в той же вкладке не крутит перезагрузку бесконечно. */}
+        <script dangerouslySetInnerHTML={{ __html: `(function(){var key='gl-chunk-reload';function reloadOnce(){try{if(sessionStorage.getItem(key))return;sessionStorage.setItem(key,'1');}catch(e){}location.reload();}window.addEventListener('error',function(e){var el=e.target;var url=(el&&(el.src||el.href))||'';if(typeof url==='string'&&url.indexOf('/_next/static/')!==-1)reloadOnce();},true);window.addEventListener('unhandledrejection',function(e){var msg='';try{msg=String((e.reason&&e.reason.message)||e.reason||'');}catch(err){}if(msg.indexOf('ChunkLoadError')!==-1||msg.indexOf('Loading chunk')!==-1||msg.indexOf('Failed to fetch dynamically imported module')!==-1||msg.indexOf('Importing a module script failed')!==-1)reloadOnce();});setTimeout(function(){try{sessionStorage.removeItem(key);}catch(e){}},15000);})();` }} />
         {/* JSON-LD разметка */}
         <script
           type="application/ld+json"

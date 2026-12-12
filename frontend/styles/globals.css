@@ -85,7 +85,7 @@ html.light {
 
   --text-primary:   rgba(0, 0, 0, 0.82);
   --text-secondary: rgba(0, 0, 0, 0.48);
-  --text-muted:     rgba(0, 0, 0, 0.28);
+  --text-muted:     rgba(0, 0, 0, 0.46);
   --text-ghost:     rgba(0, 0, 0, 0.06);
 
   --border:         rgba(0, 0, 0, 0.08);
@@ -119,6 +119,7 @@ html.light [class*="text-[rgba(255,255,255"]         { color: var(--text-primary
 html.light [class*="hover:text-white"]:hover         { color: var(--text-primary) !important; }
 html.light [class*="hover:text-[rgba(255"]:hover     { color: var(--text-secondary) !important; }
 html.light [class*="placeholder:text-[rgba(255"]::placeholder { color: var(--text-muted); }
+html.light .placeholder\:opacity-30::placeholder { opacity: 0.7; }
 
 /* Background overrides — white-alpha → dark-alpha equivalents */
 html.light [class*="bg-[rgba(255,255,255"]           { background-color: rgba(0,0,0,0.04) !important; }

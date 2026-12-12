@@ -463,7 +463,7 @@ export function InputBar({
 
         {/* Выезжающие виджеты — свой скролл, чтобы на короткой высоте окна не выталкивать
             текстовое поле и кнопку отправки за пределы экрана. */}
-        <div className="max-h-[45vh] overflow-y-auto">
+        <div className="max-h-[30vh] sm:max-h-[45vh] overflow-y-auto" style={{ touchAction: 'pan-y' }}>
         <AnimatePresence>
           {chatMode === 'video' && (
             <VideoWidget
@@ -729,7 +729,7 @@ export function InputBar({
           </div>
         </div>
 
-        <p className="text-center text-[11px] mt-2" style={{ color: 'var(--text-muted)' }}>
+        <p className="text-center text-[11px] mt-2 mb-2 lg:mb-0" style={{ color: 'var(--text-muted)' }}>
           GhostLine может ошибаться. Проверяйте важную информацию.
         </p>
       </div>

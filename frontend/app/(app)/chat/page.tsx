@@ -115,8 +115,8 @@ function DiscoveryCard({ item, domain, onPick, onDetails }: { item: DiscoveryIte
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(item.id); } }}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
-      className="relative flex-shrink-0 snap-start rounded-2xl overflow-hidden text-left transition-transform duration-200 hover:-translate-y-0.5 cursor-pointer touch-manipulation"
-      style={{ width: 'var(--discovery-card-size, 184px)', height: 'var(--discovery-card-size, 184px)', background: style.gradient, border: '1px solid var(--panel-glass-border)' }}
+      className="relative w-full aspect-square min-w-0 sm:w-[var(--discovery-card-size,184px)] sm:h-[var(--discovery-card-size,184px)] sm:aspect-auto flex-shrink-0 snap-start rounded-2xl overflow-hidden text-left transition-transform duration-200 hover:-translate-y-0.5 cursor-pointer touch-manipulation"
+      style={{ background: style.gradient, border: '1px solid var(--panel-glass-border)' }}
     >
       {/* Реальный пример вывода модели, когда он есть в реестре — заменяет цветную заглушку
           картинкой/видео. Видео тут же и зациклено, звук выключен (это превью, не плеер). */}
@@ -143,7 +143,7 @@ function DiscoveryCard({ item, domain, onPick, onDetails }: { item: DiscoveryIte
         <button
           type="button"
           onClick={(e) => { e.stopPropagation(); onDetails(item); }}
-          className="absolute top-2.5 left-2.5 z-10 text-[10px] font-semibold px-2 py-1 rounded-md transition-colors hover:brightness-125"
+          className="absolute top-2.5 left-2.5 z-10 text-[10px] font-semibold px-3 min-h-11 rounded-md transition-colors hover:brightness-125 touch-manipulation"
           style={{ background: 'rgba(5,3,17,.55)', color: 'rgba(255,255,255,.85)' }}
         >
           Подробнее
@@ -370,7 +370,7 @@ function ModelDiscoveryRow({ title, items, domain, onPick, onDetails }: { title:
 
   if (!items.length) return null;
   return (
-    <div className="relative">
+    <div className="relative min-w-0 max-w-full">
       <div className="text-center mb-4">
         <h2 className="font-display text-[22px] sm:text-[26px] font-bold tracking-tight" style={{ color: 'var(--text-primary)' }}>
           {title}
@@ -379,7 +379,9 @@ function ModelDiscoveryRow({ title, items, domain, onPick, onDetails }: { title:
           {DOMAIN_TAGLINE[domain]}
         </p>
       </div>
-      <div ref={scrollerRef} className="flex gap-3 overflow-x-auto scroll-smooth snap-x snap-proximity pb-5" style={{ touchAction: 'pan-x' }}>
+      {/* На телефоне — сетка на два столбца: горизонтальная лента на узком экране
+          прятала все модели кроме первой, а жест прокрутки страницы её не двигал. */}
+      <div ref={scrollerRef} className="grid grid-cols-2 gap-3 min-w-0 max-w-full sm:flex sm:overflow-x-auto sm:scroll-smooth sm:snap-x sm:snap-proximity sm:pb-5" style={{ touchAction: 'manipulation' }}>
         {items.map((item) => (
           <DiscoveryCard key={item.id} item={item} domain={domain} onPick={onPick} onDetails={onDetails} />
         ))}
@@ -600,7 +602,7 @@ export default function ChatPage() {
             transition={{ duration: 0.25 }}
             className="flex-1 min-h-0 flex flex-col"
           >
-            <div className="w-full max-w-[480px] mx-auto text-center flex-shrink-0 px-6 pt-8 [@media(max-height:560px)]:pt-3">
+            <div className="w-full max-w-[480px] mx-auto text-center flex-shrink-0 px-4 pt-4 sm:px-6 sm:pt-8 [@media(max-height:560px)]:pt-3">
               <div className="[@media(max-height:560px)]:hidden">
                 <h1 className="font-display text-[clamp(22px,5vw,36px)] font-semibold tracking-tight mb-1" style={{ color: 'var(--text-primary)' }}>
                   Здравствуйте, {firstName}!
@@ -612,7 +614,7 @@ export default function ChatPage() {
               <button
                 type="button"
                 onClick={() => setShowDiscovery(false)}
-                className="inline-flex items-center gap-2.5 px-9 h-14 rounded-2xl text-base sm:text-lg font-bold transition-transform hover:scale-[1.03] active:scale-[0.98]"
+                className="inline-flex items-center gap-2.5 px-6 sm:px-9 h-12 sm:h-14 rounded-2xl text-base sm:text-lg font-bold transition-transform hover:scale-[1.03] active:scale-[0.98] touch-manipulation"
                 style={{ background: 'var(--accent)', color: 'white', boxShadow: '0 8px 24px -6px var(--accent-border)' }}
               >
                 Начать творить →
@@ -622,8 +624,8 @@ export default function ChatPage() {
             {/* Витрина возможностей — реальные модели с бэкенда, все домены сразу
                 (структура GPTunneL), не спрятаны за пилюлями. */}
             {models ? (
-              <div className="flex-1 min-h-0 overflow-y-auto px-6 pt-6 pb-6 [@media(max-height:560px)]:pt-2 [@media(max-height:560px)]:pb-3 [@media(max-height:560px)]:[--discovery-card-size:128px]" style={{ touchAction: 'pan-y' }}>
-                <div className="w-full space-y-10 [@media(max-height:560px)]:space-y-4">
+              <div className="flex-1 min-h-0 min-w-0 overflow-x-hidden overflow-y-auto px-4 sm:px-6 pt-4 sm:pt-6 pb-6 [@media(max-height:560px)]:pt-2 [@media(max-height:560px)]:pb-3 [@media(max-height:560px)]:[--discovery-card-size:128px]" style={{ touchAction: 'pan-y' }}>
+                <div className="w-full min-w-0 max-w-full space-y-8 sm:space-y-10 [@media(max-height:560px)]:space-y-4">
                   <ModelDiscoveryRow
                     title="Чат"
                     domain="chat"

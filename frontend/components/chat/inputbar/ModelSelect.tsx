@@ -82,10 +82,15 @@ export function ModelSelect({
               transition={{ duration: 0.12 }}
               className="fixed z-[80] bg-[var(--bg-elevated)] border border-[var(--border)] rounded-xl overflow-hidden shadow-xl"
               style={{
-                left: rect.left, minWidth: '240px', maxWidth: 'calc(100vw - 24px)', maxHeight: rect.maxHeight, overflowY: 'auto',
+                left: rect.left, minWidth: '240px', maxWidth: 'calc(100vw - 24px)', maxHeight: rect.maxHeight, overflowY: 'auto', touchAction: 'pan-y',
                 ...(rect.direction === 'up' ? { bottom: window.innerHeight - rect.top + 6 } : { top: rect.bottom + 6 }),
               }}
             >
+              {options.length === 0 && (
+                <p className="px-4 py-3 text-[12px]" style={{ color: 'var(--text-secondary)' }}>
+                  Список моделей ещё не загрузился
+                </p>
+              )}
               {options.map((opt) => {
                 // Бесплатный тариф — только чат: модели картинок и видео закрыты целиком,
                 // даже те, у которых в реестре minPlan FREE, и даже если на балансе есть Caspers.

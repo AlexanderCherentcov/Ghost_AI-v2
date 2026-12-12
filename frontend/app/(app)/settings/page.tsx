@@ -71,7 +71,7 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="flex flex-col flex-1 min-h-0 overflow-y-auto">
+    <div className="flex flex-col flex-1 min-h-0 overflow-y-auto" style={{ touchAction: 'pan-y' }}>
       <div className="px-4 sm:px-6 py-5 border-b border-[var(--panel-glass-border)]">
         <h1 className="font-display text-xl font-bold" style={{ color: 'var(--text-primary)' }}>Настройки</h1>
       </div>

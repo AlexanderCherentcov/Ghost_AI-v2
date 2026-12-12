@@ -129,6 +129,7 @@ export function AppLayoutClient({ children }: { children: React.ReactNode }) {
         right: 0,
         height: 'var(--app-h, 100dvh)',
         background: 'var(--bg-void)',
+        paddingTop: 'env(safe-area-inset-top, 0px)',
         /* Запрещаем touch-скролл самой оболочки */
         touchAction: 'none',
       }}

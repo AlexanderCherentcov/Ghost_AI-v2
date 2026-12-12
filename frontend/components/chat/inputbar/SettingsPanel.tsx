@@ -44,7 +44,7 @@ export function SettingsPanel({
             className="fixed right-0 top-0 bottom-0 z-[70] w-[min(380px,100vw)] flex flex-col"
             style={{ background: 'var(--panel-glass-sidebar)', borderLeft: '1px solid var(--panel-glass-border)', WebkitBackdropFilter: 'blur(16px)', backdropFilter: 'blur(16px)' }}
           >
-            <div className="flex items-center justify-between px-5 py-4 border-b" style={{ borderColor: 'var(--panel-glass-border)' }}>
+            <div className="flex items-center justify-between px-5 pb-4 border-b" style={{ borderColor: 'var(--panel-glass-border)', paddingTop: 'calc(1rem + env(safe-area-inset-top, 0px))' }}>
               <h2 className="text-[15px] font-semibold" style={{ color: 'var(--text-primary)' }}>{title}</h2>
               <button
                 type="button"
@@ -58,7 +58,7 @@ export function SettingsPanel({
                 </svg>
               </button>
             </div>
-            <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 flex flex-col gap-5">
+            <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 flex flex-col gap-5" style={{ touchAction: 'pan-y' }}>
               {children}
             </div>
           </motion.div>

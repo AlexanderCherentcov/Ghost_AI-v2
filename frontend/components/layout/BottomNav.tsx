@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { inboxUnreadTotal, useInboxStore } from '@/store/inbox.store';
+import { useUIStore } from '@/store/ui.store';
 
 function IconHistory({ active }: { active: boolean }) {
   return (
@@ -96,8 +97,15 @@ export function BottomNav() {
     >
       {ITEMS.map(({ href, label, Icon, badge }) => {
         const isActive = pathname === href || pathname.startsWith(`${href}/`);
+        // На телефоне нет сайдбара с «Ознакомиться», поэтому вкладка «Чат» и есть
+        // витрина всех моделей. Повторный тап по ней же (уже на /chat) должен
+        // открыть витрину снова: router.push на тот же адрес страницу не обновляет.
         const handleClick = href === '/chat'
-          ? () => { sessionStorage.setItem('newChat', '1'); router.push('/chat'); }
+          ? () => {
+              sessionStorage.setItem('newChat', '1');
+              useUIStore.getState().requestDiscovery();
+              router.push('/chat');
+            }
           : undefined;
         const itemStyle = isActive ? {} : { color: 'var(--text-secondary)' };
         const itemClass = cn(

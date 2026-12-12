@@ -686,6 +686,14 @@ export default function ChatPage() {
             className="flex-1 min-h-0 flex flex-col justify-end px-6 pb-6"
           >
             <div className="w-full max-w-[480px] mx-auto text-center mb-2">
+              <button
+                type="button"
+                onClick={() => setShowDiscovery(true)}
+                className="mb-3 text-sm font-medium underline-offset-2 hover:underline"
+                style={{ color: 'var(--accent)' }}
+              >
+                Все модели
+              </button>
               <div className="flex flex-wrap items-center justify-center gap-2 mb-2">
                 {QUICK_MODES.map(({ mode, label, Icon }) => (
                   <button

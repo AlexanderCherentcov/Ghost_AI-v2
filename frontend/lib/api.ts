@@ -45,7 +45,7 @@ async function refreshAccessToken(): Promise<void> {
       body: JSON.stringify({ refreshToken: rt }),
       credentials: 'include',
     });
-    if (!res.ok) throw new Error('Refresh failed');
+    if (!res.ok) throw Object.assign(new Error('Refresh failed'), { status: res.status });
     const tokens = await res.json() as { accessToken: string; refreshToken: string };
     accessToken = tokens.accessToken;
     refreshTokenValue = tokens.refreshToken;
@@ -67,6 +67,20 @@ function tokenExpiresSoon(token: string): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * Один запрос на обновление сессии. На телефоне страница и событие «вкладка снова видна»
+ * вызывали /auth/refresh дважды с одним и тем же токеном. Сервер гасит токен при первом
+ * успехе, второй ответ — 401, и человека выкидывало на вход.
+ */
+export function restoreSession(): Promise<{ accessToken: string; refreshToken: string }> {
+  return refreshAccessToken().then(() => {
+    if (!accessToken || !refreshTokenValue) {
+      throw Object.assign(new Error('No refresh token'), { status: 401 });
+    }
+    return { accessToken, refreshToken: refreshTokenValue };
+  });
 }
 
 /**

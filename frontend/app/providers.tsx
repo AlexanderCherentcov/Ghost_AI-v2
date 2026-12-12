@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 import { useAuthStore } from '@/store/auth.store';
 import { ToastProvider } from '@/components/ui/Toast';
 import { TooltipProvider } from '@/components/ui/Tooltip';
-import { api, setAccessToken, getAccessToken } from '@/lib/api';
+import { api, setAccessToken, getAccessToken, restoreSession } from '@/lib/api';
 import { MaintenancePage } from '@/components/MaintenancePage';
 
 const queryClient = new QueryClient({
@@ -87,15 +87,16 @@ function AuthInit({ children }: { children: React.ReactNode }) {
 
     // Есть refresh token — используем его, чтобы получить свежий access token
     if (refreshToken) {
-      api.auth.refreshToken(refreshToken)
+      restoreSession()
         .then(async ({ accessToken, refreshToken: newRT }) => {
           setAccessToken(accessToken);
           const me = await api.auth.me();
           setAuth(me, accessToken, newRT);
         })
         .catch((err) => {
-          // Сбрасываем авторизацию только при явном 401 — сетевые ошибки и 5xx не должны разлогинивать
-          if (err?.status === 401) clearAuth();
+          // Сбрасываем авторизацию только при явном 401 — сетевые ошибки и 5xx не должны разлогинивать.
+          // И только если за это время другая вкладка не успела записать новый refresh.
+          if (err?.status === 401 && useAuthStore.getState().refreshToken === refreshToken) clearAuth();
         });
       return;
     }

@@ -103,7 +103,7 @@ export function OAuthButton({
   label: string;
 }) {
   const className =
-    'w-full flex items-center justify-center gap-2.5 py-[13px] rounded-[11px] border text-sm font-semibold transition-all';
+    'w-full flex items-center justify-center gap-2.5 py-[13px] min-h-11 rounded-[11px] border text-sm font-semibold transition-all touch-manipulation';
   if (!enabled) {
     return (
       <Tooltip content="Подтвердите пользовательское соглашение" side="top">

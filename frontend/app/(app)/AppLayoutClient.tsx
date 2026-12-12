@@ -8,7 +8,7 @@ import { BottomNav } from '@/components/layout/BottomNav';
 import { PageLoader } from '@/components/ui/PageLoader';
 import { useChatStore } from '@/store/chat.store';
 import { useUIStore } from '@/store/ui.store';
-import { api, setAccessToken } from '@/lib/api';
+import { api, setAccessToken, restoreSession } from '@/lib/api';
 import { connectWS } from '@/lib/socket';
 import { useInboxStore } from '@/store/inbox.store';
 
@@ -98,14 +98,14 @@ export function AppLayoutClient({ children }: { children: React.ReactNode }) {
       connectWS();
       const { refreshToken, setAuth, clearAuth } = useAuthStore.getState();
       if (!refreshToken) return;
-      api.auth.refreshToken(refreshToken)
+      restoreSession()
         .then(async ({ accessToken, refreshToken: newRT }) => {
           setAccessToken(accessToken);
           const me = await api.auth.me();
           setAuth(me, accessToken, newRT);
         })
         .catch((err: any) => {
-          if (err?.status === 401) clearAuth();
+          if (err?.status === 401 && useAuthStore.getState().refreshToken === refreshToken) clearAuth();
         });
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);

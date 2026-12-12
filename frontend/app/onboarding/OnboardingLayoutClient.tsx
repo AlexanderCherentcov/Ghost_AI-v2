@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import { GhostIcon } from '@/components/icons/GhostIcon';
-import { api, setAccessToken } from '@/lib/api';
+import { api, setAccessToken, restoreSession } from '@/lib/api';
 import { useAuthStore } from '@/store/auth.store';
 
 export function OnboardingLayoutClient({ children }: { children: React.ReactNode }) {
@@ -11,7 +11,7 @@ export function OnboardingLayoutClient({ children }: { children: React.ReactNode
   useEffect(() => {
     const { refreshToken, setAuth } = useAuthStore.getState();
     if (!refreshToken) return;
-    api.auth.refreshToken(refreshToken)
+    restoreSession()
       .then(async ({ accessToken, refreshToken: newRT }) => {
         setAccessToken(accessToken);
         const me = await api.auth.me();

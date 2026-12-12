@@ -1,0 +1,53 @@
+name: Switch Telegram proxy
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - '.github/workflows/switch-proxy.yml'
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read payments, support, and Telegram errors
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: 45.15.179.195
+          username: root
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          command_timeout: 3m
+          script: |
+            set +e
+            echo "=== proxy ==="
+            timeout 6 bash -c 'echo >/dev/tcp/45.130.254.76/8888' && echo proxy_open || echo proxy_fail
+            echo "=== tokens same? ==="
+            python3 - << 'PY'
+            env={}
+            for line in open('/root/ghostline_v2/infra/.env', errors='ignore'):
+                if not line.strip() or line.strip().startswith('#') or '=' not in line: continue
+                k,v=line.split('=',1)
+                env[k.strip()]=v.strip().strip('"').strip("'")
+            a=env.get('ADMIN_BOT_TOKEN','')
+            s=env.get('SUPPORT_BOT_TOKEN','')
+            m=env.get('TELEGRAM_BOT_TOKEN','')
+            print('admin_set', bool(a), 'support_set', bool(s), 'main_set', bool(m))
+            print('admin_eq_support', a==s and bool(a))
+            print('admin_eq_main', a==m and bool(a))
+            p=env.get('HTTPS_PROXY') or env.get('HTTP_PROXY') or ''
+            print('proxy_set', bool(p), 'proxy_host', p.split('@')[-1] if p else '')
+            print('admins', env.get('ADMIN_IDS','')[:40])
+            print('support_group_set', bool(env.get('GHOSTLINE_SUPPORT_GROUP_ID')))
+            PY
+            echo "=== payments ==="
+            docker exec infra-postgres-1 sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT p.\"createdAt\", p.status, p.\"paymentType\", p.plan, p.billing, p.amount, left(p.\"userId\",8) AS user, u.plan AS user_plan, u.\"planExpiresAt\" FROM \"Payment\" p JOIN \"User\" u ON u.id=p.\"userId\" ORDER BY p.\"createdAt\" DESC LIMIT 8;"'
+            echo "=== recent plan grants ==="
+            docker exec infra-postgres-1 sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT \"createdAt\", left(\"userId\",8) AS user, amount, reason FROM \"CasperTransaction\" WHERE reason LIKE '\''plan_grant%'\'' OR reason LIKE '\''topup%'\'' ORDER BY \"createdAt\" DESC LIMIT 8;"'
+            echo "=== support ==="
+            docker exec infra-postgres-1 sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT t.\"createdAt\", t.status, (t.\"userId\" IS NOT NULL) AS has_user, (t.\"telegramId\" IS NOT NULL) AS has_tg, (t.\"topicId\" IS NOT NULL) AS has_topic, (t.\"guestEmail\" IS NOT NULL) AS has_email, (SELECT count(*) FROM \"SupportMessage\" m WHERE m.\"ticketId\"=t.id AND m.direction='\''IN'\'') AS inn, (SELECT count(*) FROM \"SupportMessage\" m WHERE m.\"ticketId\"=t.id AND m.direction='\''OUT'\'') AS out FROM \"SupportTicket\" t ORDER BY t.\"createdAt\" DESC LIMIT 8;"'
+            echo "=== backend errors ==="
+            docker logs --since 96h infra-backend-1 2>&1 | grep -E 'AdminNotify|SupportTickets|Webhook|Telegram|YooKassa|payment' | tail -60
+            echo "=== bot errors ==="
+            docker logs --since 96h infra-support-bot-1 2>&1 | tail -30
+            docker logs --since 48h infra-admin-bot-1 2>&1 | grep -E 'Error|error|proxy|Proxy' | tail -20
+            echo DONE

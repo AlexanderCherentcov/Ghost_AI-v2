@@ -137,9 +137,11 @@ export default function ChatConversationPage() {
   // ошибку бэкенда вместо понятного тоста. Здесь — последний рубеж прямо в
   // точке отправки, видит самое свежее состояние `model`.
   const [chatVisionModels, setChatVisionModels] = useState<Set<string>>(new Set());
+  const [visionKnown, setVisionKnown] = useState(false);
   useEffect(() => {
     api.payments.plans().then((data) => {
       setChatVisionModels(new Set(data.models.chat.filter((m) => m.capabilities?.vision).map((m) => m.id)));
+      setVisionKnown(true);
     }).catch(() => {});
   }, []);
   const [dispatchResult, setDispatchResult] = useState<{ category: string; autoFill: Record<string, unknown> } | null>(null);
@@ -195,6 +197,12 @@ export default function ChatConversationPage() {
     // Отслеживаем по ID, чтобы переключение на другой чат всегда вызывало повторную загрузку.
     if (loadedChatIdRef.current === id) return;
     loadedChatIdRef.current = id;
+    // Стрим прошлого чата живёт в общем сторе. Без сброса новый чат открывается
+    // с заблокированной отправкой и чужими токенами.
+    if (useChatStore.getState().isStreaming) {
+      abortStream();
+      useChatStore.getState().clearStream();
+    }
     setMessagesReady(false);
     localStorage.setItem('lastChatId', id);
     api.chats.messages(id)
@@ -737,7 +745,7 @@ export default function ChatConversationPage() {
       fileName = file.name;
 
       if (category === 'image') {
-        if (model !== 'auto' && chatVisionModels.size > 0 && !chatVisionModels.has(model)) {
+        if (model !== 'auto' && (!visionKnown || !chatVisionModels.has(model))) {
           showToast('Выбранная модель не распознаёт изображения — переключитесь на «Авто» или модель с поддержкой картинок', 'error');
           return;
         }
@@ -748,6 +756,7 @@ export default function ChatConversationPage() {
           fileDisplayUrl = imageUrl;
         } catch {
           showToast('Не удалось обработать изображение', 'error');
+          return;
         }
       } else if (category === 'text') {
         try {
@@ -756,6 +765,7 @@ export default function ChatConversationPage() {
           fileLang = file.name.split('.').pop()?.toLowerCase();
         } catch {
           showToast('Не удалось прочитать файл', 'error');
+          return;
         }
       } else {
         try {
@@ -794,6 +804,7 @@ export default function ChatConversationPage() {
         .slice(-10)
         .map((m) => ({ role: m.role, content: m.content }));
 
+      const sentChatId = id;
       const { tokensCost, cacheHit, model: usedModel } = await send({
         chatId: id,
         model,
@@ -805,6 +816,11 @@ export default function ChatConversationPage() {
         fileName,
         fileLang,
       });
+
+      if (loadedChatIdRef.current !== sentChatId) {
+        useChatStore.getState().clearStream();
+        return;
+      }
 
       const { streamContent } = useChatStore.getState();
       const assistantMsg = {
@@ -839,7 +855,7 @@ export default function ChatConversationPage() {
         setUpgradeInfo(null);
         setLimitType(user?.plan === 'FREE' ? 'FREE_LOCKED' : 'MODEL_LOCKED');
       } else if (err.code === 'TASK_IN_PROGRESS') {
-        showToast('Подождите — предыдущий запрос ещё выполняется', 'warning');
+        addFailureMessage('Предыдущий запрос ещё выполняется. Подождите и отправьте снова.');
       } else if (err.code === 'RATE_LIMITED') {
         showToast('Слишком быстро! Подождите минуту.', 'warning');
       } else if (err.code === 'STREAM_TIMEOUT') {
@@ -849,7 +865,7 @@ export default function ChatConversationPage() {
         addFailureMessage(err.message ?? 'Сбой. Попробуйте ещё раз чуть позже.');
       }
     }
-  }, [id, messages, model, accessToken, isStreaming, generatingImage, generatingVideo, generatingMusic, chatMode, user, messagesReady, handleGenerateImage, handleGenerateVideo, handleGenerateMusic, showToast]);
+  }, [id, messages, model, accessToken, isStreaming, generatingImage, generatingVideo, generatingMusic, chatMode, user, messagesReady, visionKnown, chatVisionModels, handleGenerateImage, handleGenerateVideo, handleGenerateMusic, showToast]);
 
   const busy = isStreaming || generatingImage || generatingVideo || generatingMusic || !messagesReady;
 

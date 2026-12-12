@@ -115,15 +115,20 @@ export function disconnectWS() {
   ws = null;
 }
 
-// [H-16] Таймауты зависания стрима:
-//   30с — не пришёл первый токен (сервер завис перед ответом)
+// Таймауты зависания стрима:
+//   65с — не пришёл первый токен. Сервер ждёт первый токен OpenRouter до 60с
+//   (openrouter.ts). Раньше клиент сдавался на 30с и писал «сбой», а ответ
+//   всё равно дописывался в историю.
 //   20с — нет нового токена после предыдущего (стрим замер посередине)
-const STALL_BEFORE_FIRST = 30_000;
+const STALL_BEFORE_FIRST = 65_000;
 const STALL_AFTER_TOKEN  = 20_000;
 
 export function sendMessage(msg: WSMessage): Promise<{ tokensCost: number; cacheHit: boolean; title?: string; model?: string }> {
   return new Promise((resolve, reject) => {
     const socket = connectWS();
+    // Новая отправка не должна терять токены из-за «Стоп» или прошлого таймаута.
+    aborted = false;
+    if (abortResetTimer) { clearTimeout(abortResetTimer); abortResetTimer = null; }
     const requestId = `${msg.chatId}-${Date.now()}-${Math.random()}`;
     const msgWithId = { ...msg, requestId };
 

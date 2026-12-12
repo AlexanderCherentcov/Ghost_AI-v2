@@ -556,7 +556,10 @@ export default function ChatPage() {
       if (category === 'image') {
         try {
           sessionStorage.setItem('initialImageUrl', await resizeImageToBase64(file));
-        } catch {}
+        } catch {
+          show('Не удалось обработать изображение', 'error');
+          return;
+        }
       } else if (category === 'text') {
         try {
           const text = await new Promise<string>((res, rej) => {
@@ -567,7 +570,10 @@ export default function ChatPage() {
           });
           sessionStorage.setItem('initialFileContent', text.slice(0, 60_000));
           sessionStorage.setItem('initialFileLang', file.name.split('.').pop()?.toLowerCase() ?? 'text');
-        } catch {}
+        } catch {
+          show('Не удалось прочитать файл', 'error');
+          return;
+        }
       } else {
         sessionStorage.setItem('initialBinaryFileUrl', URL.createObjectURL(file));
         sessionStorage.setItem('initialFileMime', file.type);

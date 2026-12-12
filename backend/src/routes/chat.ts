@@ -500,6 +500,12 @@ export default async function chatRoutes(fastify: FastifyInstance) {
           return;
         }
 
+        if (!fullResponse.trim()) {
+          await refundCaspers(userId, caspersSpent, spec.id).catch(() => {});
+          send({ type: 'error', code: 'EMPTY_RESPONSE', message: 'Модель не прислала ответ. Попробуйте ещё раз или выберите другую.' });
+          return;
+        }
+
         // Сверка биллинга с фактически ответившей моделью: если сработал резерв
         // из fallbackModels на модель ДЕШЕВЛЕ выбранной (например, Sonar → DeepSeek —
         // пользователь оплатил веб-поиск, а его не будет), разницу возвращаем. Если

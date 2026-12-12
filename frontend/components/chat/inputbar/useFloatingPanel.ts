@@ -45,9 +45,13 @@ export function useFloatingPanel(open: boolean, preferredDirection: 'up' | 'down
     const spaceBelow = viewHeight - r.bottom - margin - phoneNav;
     const preferred = preferredDirection === 'up' ? spaceAbove : spaceBelow;
     const other = preferredDirection === 'up' ? spaceBelow : spaceAbove;
-    const direction = other > preferred ? (preferredDirection === 'up' ? 'down' : 'up') : preferredDirection;
+    const phone = window.matchMedia('(max-width: 1023px)').matches;
+    // На телефоне список над полем ввода. Вниз он упирается в нижнее меню
+    // и показывает две строки, хотя над кнопкой есть место.
+    let direction = other > preferred ? (preferredDirection === 'up' ? 'down' : 'up') : preferredDirection;
+    if (phone && spaceAbove >= 200) direction = 'up';
     const available = direction === 'up' ? spaceAbove : spaceBelow;
-    const maxHeight = Math.max(120, Math.min(360, available));
+    const maxHeight = Math.min(360, Math.max(80, available));
     const rawLeft = r.left + offsetLeft;
     const maxLeft = offsetLeft + viewWidth - margin - 180;
     setRect({

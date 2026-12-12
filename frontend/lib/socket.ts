@@ -50,7 +50,10 @@ let aborted = false;
 const listeners = new Set<(chunk: WSChunk) => void>();
 
 export function connectWS(): WebSocket {
-  if (ws && ws.readyState === WebSocket.OPEN) return ws;
+  // CONNECTING тоже берём как есть. На телефоне отправка часто приходит, пока
+  // сокет ещё открывается. Новый сокет рядом бросал первый, и сообщение уходило
+  // в соединение, которое сразу закрывалось.
+  if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return ws;
 
   // [H-08] Очищаем таймер переподключения перед созданием нового соединения
   if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
@@ -115,59 +118,117 @@ export function disconnectWS() {
   ws = null;
 }
 
-// [H-16] Таймауты зависания стрима:
-//   30с — не пришёл первый токен (сервер завис перед ответом)
+// Таймауты зависания стрима:
+//   65с — не пришёл первый токен. У OpenRouter на это есть 60с, клиентские 30с
+//   обрывали ответ и показывали «Сбой соединения», пока сервер ещё ждал модель.
 //   20с — нет нового токена после предыдущего (стрим замер посередине)
-const STALL_BEFORE_FIRST = 30_000;
+const STALL_BEFORE_FIRST = 65_000;
 const STALL_AFTER_TOKEN  = 20_000;
+let abortResetTimer: ReturnType<typeof setTimeout> | null = null;
 
 export function sendMessage(msg: WSMessage): Promise<{ tokensCost: number; cacheHit: boolean; title?: string; model?: string }> {
   return new Promise((resolve, reject) => {
-    const socket = connectWS();
-    const requestId = `${msg.chatId}-${Date.now()}-${Math.random()}`;
-    const msgWithId = { ...msg, requestId };
+    // Сброс до отправки. Иначе отмена прошлого ответа оставляет aborted=true,
+    // новые токены выбрасываются, и через таймаут снова «Сбой соединения».
+    aborted = false;
+    if (abortResetTimer) { clearTimeout(abortResetTimer); abortResetTimer = null; }
 
+    const payload = JSON.stringify({ ...msg, requestId: `${msg.chatId}-${Date.now()}-${Math.random()}` });
     let firstTokenReceived = false;
+    let sent = false;
+    let settled = false;
+    let attempt = 0;
     let stallTimer: ReturnType<typeof setTimeout> | null = null;
-
-    function resetStall() {
-      if (stallTimer) clearTimeout(stallTimer);
-      stallTimer = setTimeout(() => {
-        cleanup();
-        aborted = true;
-        reject(Object.assign(
-          new Error('Нет ответа от сервера, попробуйте ещё раз'),
-          { code: 'STREAM_TIMEOUT' },
-        ));
-      }, firstTokenReceived ? STALL_AFTER_TOKEN : STALL_BEFORE_FIRST);
-    }
+    let connectTimer: ReturnType<typeof setTimeout> | null = null;
+    let activeSocket: WebSocket | null = null;
 
     const cleanup = () => {
       listeners.delete(handler);
       if (stallTimer) { clearTimeout(stallTimer); stallTimer = null; }
+      if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; }
+      activeSocket?.removeEventListener('close', onSocketClose);
     };
+
+    const finish = (fn: () => void) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      fn();
+    };
+
+    const failTimeout = () => {
+      aborted = true;
+      finish(() => reject(Object.assign(
+        new Error('Нет ответа от сервера, попробуйте ещё раз'),
+        { code: 'STREAM_TIMEOUT' },
+      )));
+    };
+
+    function armStall() {
+      if (stallTimer) clearTimeout(stallTimer);
+      stallTimer = setTimeout(failTimeout, firstTokenReceived ? STALL_AFTER_TOKEN : STALL_BEFORE_FIRST);
+    }
 
     const handler = (chunk: WSChunk) => {
       if (chunk.type === 'token') {
         firstTokenReceived = true;
-        resetStall(); // сбрасываем окно зависания на каждом токене
+        armStall();
       } else if (chunk.type === 'done') {
-        cleanup();
-        resolve({ tokensCost: chunk.tokensCost ?? 0, cacheHit: chunk.cacheHit ?? false, title: chunk.title, model: chunk.model });
+        finish(() => resolve({
+          tokensCost: chunk.tokensCost ?? 0,
+          cacheHit: chunk.cacheHit ?? false,
+          title: chunk.title,
+          model: chunk.model,
+        }));
       } else if (chunk.type === 'error') {
-        cleanup();
-        reject(Object.assign(new Error(chunk.message ?? chunk.code ?? 'WS error'), { code: chunk.code }));
+        finish(() => reject(Object.assign(new Error(chunk.message ?? chunk.code ?? 'WS error'), { code: chunk.code })));
       }
     };
 
-    listeners.add(handler);
-    resetStall(); // запускаем таймер зависания сразу
-
-    if (socket.readyState === WebSocket.OPEN) {
-      socket.send(JSON.stringify(msgWithId));
-    } else {
-      socket.addEventListener('open', () => socket.send(JSON.stringify(msgWithId)), { once: true });
+    // Пока сообщение не ушло, обрыв сокета — повод открыть его ещё раз.
+    // После отправки повторно не шлём: сервер уже мог списать Caspers.
+    function onSocketClose() {
+      if (settled || sent) return;
+      if (attempt < 1) {
+        attempt += 1;
+        activeSocket?.removeEventListener('close', onSocketClose);
+        dispatch();
+        return;
+      }
+      failTimeout();
     }
+
+    function dispatch() {
+      const socket = connectWS();
+      activeSocket = socket;
+      socket.addEventListener('close', onSocketClose);
+
+      const sendPayload = () => {
+        if (settled || sent) return;
+        if (socket.readyState !== WebSocket.OPEN) {
+          onSocketClose();
+          return;
+        }
+        socket.send(payload);
+        sent = true;
+        if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; }
+        armStall();
+      };
+
+      if (socket.readyState === WebSocket.OPEN) {
+        sendPayload();
+        return;
+      }
+
+      socket.addEventListener('open', sendPayload, { once: true });
+      if (connectTimer) clearTimeout(connectTimer);
+      connectTimer = setTimeout(() => {
+        if (!sent && !settled && socket.readyState !== WebSocket.OPEN) socket.close();
+      }, 12_000);
+    }
+
+    listeners.add(handler);
+    dispatch();
   });
 }
 
@@ -180,8 +241,6 @@ export function onToken(callback: (chunk: WSChunk) => void): () => void {
 // затем рассылает синтетический 'done', чтобы промис резолвился немедленно.
 // Примечание: сервер продолжает генерацию — отменить её через WS нельзя.
 // [H-07]
-let abortResetTimer: ReturnType<typeof setTimeout> | null = null;
-
 export function abortStream() {
   aborted = true;
   const abortChunk: WSChunk = { type: 'done', tokensCost: 0, cacheHit: false };

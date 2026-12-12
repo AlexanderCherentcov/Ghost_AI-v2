@@ -21,19 +21,19 @@ export function CustomSelect<T extends string>({
   const { triggerRef, panelRef, rect } = useFloatingPanel(open, direction);
 
   useEffect(() => {
-    function handler(e: MouseEvent) {
+    function handler(e: PointerEvent) {
       const target = e.target as Node;
       if (triggerRef.current?.contains(target) || panelRef.current?.contains(target)) return;
       setOpen(false);
     }
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
+    document.addEventListener('pointerdown', handler);
+    return () => document.removeEventListener('pointerdown', handler);
   }, [triggerRef, panelRef]);
 
   const current = options.find((o) => o.value === value) ?? options[0];
 
   return (
-    <div className="relative">
+    <div className="relative min-w-0 flex-1 sm:flex-none">
       <button
         ref={triggerRef}
         type="button"
@@ -61,7 +61,7 @@ export function CustomSelect<T extends string>({
               className="fixed z-[80] rounded-xl overflow-hidden shadow-xl"
               style={{
                 left: rect.left, minWidth: '160px', maxWidth: 'calc(100vw - 24px)', maxHeight: rect.maxHeight, overflowY: 'auto',
-                background: 'var(--panel-glass-sidebar)', border: '1px solid var(--panel-glass-border)', WebkitBackdropFilter: 'blur(14px)', backdropFilter: 'blur(14px)', touchAction: 'pan-y',
+                background: 'var(--panel-glass-sidebar)', border: '1px solid var(--panel-glass-border)', WebkitBackdropFilter: 'blur(14px)', backdropFilter: 'blur(14px)', touchAction: 'pan-y', overscrollBehavior: 'contain',
                 ...(rect.direction === 'up' ? { bottom: window.innerHeight - rect.top + 6 } : { top: rect.bottom + 6 }),
               }}
             >

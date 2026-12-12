@@ -99,18 +99,20 @@ export default async function chatRoutes(fastify: FastifyInstance) {
     handler: async (request, reply) => {
       const { userId } = request.user;
       const { id } = request.params as { id: string };
-      const query = request.query as { before?: string; limit?: string };
+      const query = request.query as { before?: string; limit?: string; tail?: string };
       const limit = Math.min(parseInt(query.limit ?? '50'), 100);
+      const tail = query.tail === '1';
 
       const chat = await prisma.chat.findFirst({ where: { id, userId } });
       if (!chat) return reply.code(404).send({ error: 'Chat not found' });
 
-      const messages = await prisma.message.findMany({
+      const rows = await prisma.message.findMany({
         where: {
           chatId: id,
           ...(query.before ? { createdAt: { lt: new Date(query.before) } } : {}),
         },
-        orderBy: { createdAt: 'asc' },
+        // tail=1 — последние сообщения. Обычный вызов по-прежнему отдаёт самые старые.
+        orderBy: { createdAt: tail ? 'desc' : 'asc' },
         take: limit,
         select: {
           id: true,
@@ -124,6 +126,8 @@ export default async function chatRoutes(fastify: FastifyInstance) {
           createdAt: true,
         },
       });
+
+      const messages = tail ? rows.reverse() : rows;
 
       // Расшифровываем содержимое (мягко — старые незашифрованные сообщения возвращаются как есть)
       const decrypted = messages.map((m) => ({ ...m, content: safeDecrypt(m.content) }));
@@ -497,6 +501,12 @@ export default async function chatRoutes(fastify: FastifyInstance) {
           await refundCaspers(userId, caspersSpent, spec.id).catch(() => {});
 
           send({ type: 'error', code: 'SERVER_ERROR', message: 'Ошибка соединения, попробуйте позже' });
+          return;
+        }
+
+        if (!fullResponse.trim()) {
+          await refundCaspers(userId, caspersSpent, spec.id).catch(() => {});
+          send({ type: 'error', code: 'EMPTY_RESPONSE', message: 'Модель не прислала ответ. Попробуйте ещё раз или выберите другую.' });
           return;
         }
 

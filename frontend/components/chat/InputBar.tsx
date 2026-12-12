@@ -458,7 +458,7 @@ export function InputBar({
   );
 
   return (
-    <div className="flex-shrink-0 px-4 pt-2 pb-0 lg:pb-4" style={{ touchAction: 'manipulation' }}>
+    <div className="flex-shrink-0 px-3 lg:px-4 pt-2 pb-1 lg:pb-4" style={{ touchAction: 'manipulation' }}>
       <div className="max-w-[720px] mx-auto">
 
         {/* Выезжающие виджеты — свой скролл, чтобы на короткой высоте окна не выталкивать
@@ -561,16 +561,17 @@ export function InputBar({
             </div>
             <button
               onClick={() => setAttachedFile(null)}
-              className="text-sm focus:outline-none flex-shrink-0 opacity-40 hover:opacity-80 transition-opacity"
+              className="min-w-11 min-h-11 text-sm focus:outline-none flex-shrink-0 flex items-center justify-center opacity-40 hover:opacity-80 transition-opacity touch-manipulation"
               style={{ color: 'var(--text-primary)' }}
               type="button"
+              aria-label="Убрать файл"
             >✕</button>
           </motion.div>
         )}
 
         <div
           className={cn(
-            'flex flex-col border rounded-2xl px-4 pt-3.5 pb-2.5 transition-all backdrop-blur-[10px] shadow-[0_10px_34px_rgba(0,0,0,.25)]',
+            'flex flex-col border rounded-2xl px-4 pt-2.5 lg:pt-3.5 pb-2.5 transition-all backdrop-blur-[10px] shadow-[0_10px_34px_rgba(0,0,0,.25)]',
             hasContent
               ? 'border-[var(--accent-border)] shadow-[0_10px_34px_rgba(0,0,0,.25),0_0_0_3px_var(--accent-glow)]'
               : 'border-[var(--panel-glass-border)] focus-within:border-[var(--accent-border)] focus-within:shadow-[0_10px_34px_rgba(0,0,0,.25),0_0_0_3px_var(--accent-glow)]'
@@ -595,10 +596,10 @@ export function InputBar({
               disabled={disabled}
               rows={1}
               spellCheck={true}
-              style={{ fontSize: '16px', minHeight: '36px', color: 'var(--text-primary)' }}
+              style={{ fontSize: '16px', minHeight: '44px', color: 'var(--text-primary)' }}
               className={cn(
-                'w-full bg-transparent resize-none outline-none leading-[1.75] max-h-[200px] placeholder:opacity-30',
-                speechSupported && 'pr-8',
+                'w-full bg-transparent resize-none outline-none leading-normal lg:leading-[1.75] max-h-[200px] placeholder:opacity-30',
+                speechSupported && 'pr-12 sm:pr-8',
                 disabled && 'opacity-50 cursor-not-allowed'
               )}
             />
@@ -612,7 +613,7 @@ export function InputBar({
                 title={dictating ? 'Остановить диктовку' : 'Диктовать голосом'}
                 aria-label={dictating ? 'Остановить диктовку' : 'Диктовать голосом'}
                 className={cn(
-                  'absolute top-0.5 right-0 w-7 h-7 flex items-center justify-center rounded-md transition-colors',
+                  'absolute top-0 right-0 w-11 h-11 sm:w-7 sm:h-7 flex items-center justify-center rounded-md transition-colors touch-manipulation',
                   dictating ? 'text-red-400 animate-pulse' : 'opacity-35 hover:opacity-80',
                   disabled && 'opacity-20 cursor-not-allowed'
                 )}
@@ -650,7 +651,7 @@ export function InputBar({
                       fileInputRef.current?.click();
                     }}
                     className={cn(
-                      'w-7 h-7 flex-shrink-0 flex items-center justify-center rounded-md transition-colors hover:bg-[var(--bg-elevated)]',
+                      'w-11 h-11 sm:w-7 sm:h-7 flex-shrink-0 flex items-center justify-center rounded-md transition-colors hover:bg-[var(--bg-elevated)] touch-manipulation',
                       blockedReason ? 'opacity-20 cursor-not-allowed' : 'opacity-35 hover:opacity-80'
                     )}
                     style={{ color: 'var(--text-primary)' }}
@@ -707,9 +708,9 @@ export function InputBar({
               </div>
             </div>
 
-            {/* Строки 2-3 (моб.): режим, под ним модель — каждая своей строкой, в один ряд
-                они всё равно не помещались (даже сузив обе пилюли до предела). */}
-            <div className="flex flex-col items-stretch gap-1.5 sm:contents">
+            {/* На телефоне режим и модель в одном ряду под полем. Раньше это были
+                две строки, и лента сообщений сжималась до пары пузырей. */}
+            <div className="flex flex-row items-stretch gap-1.5 sm:contents">
               {modeSelector}
 
               {/* Пилюля модели — только в режиме чата */}

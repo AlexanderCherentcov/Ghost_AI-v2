@@ -57,14 +57,14 @@ export function ModelPill({
   }, []);
 
   useEffect(() => {
-    function handler(e: MouseEvent) {
+    function handler(e: PointerEvent) {
       const target = e.target as Node;
       if (triggerRef.current?.contains(target)) return;
       if (panelRef.current?.contains(target)) return;
       setOpen(false);
     }
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
+    document.addEventListener('pointerdown', handler);
+    return () => document.removeEventListener('pointerdown', handler);
   }, [triggerRef, panelRef]);
 
   const current = options.find((o) => o.id === model) ?? options.find((o) => o.id === 'auto');
@@ -95,7 +95,7 @@ export function ModelPill({
         ref={triggerRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center justify-between gap-1.5 px-3 py-[7px] min-h-11 rounded-[9px] border text-[13px] font-semibold transition-all hover:border-[var(--accent-border)] flex-shrink-0 min-w-0 w-full sm:w-auto touch-manipulation"
+        className="flex items-center justify-between gap-1.5 px-3 py-[7px] min-h-11 rounded-[9px] border text-[13px] font-semibold transition-all hover:border-[var(--accent-border)] flex-1 sm:flex-none min-w-0 w-full sm:w-auto touch-manipulation"
         style={{ background: 'var(--panel-glass)', borderColor: 'rgba(148,163,184,.2)', color: 'var(--text-primary)' }}
       >
         <span className="flex items-center gap-1.5 min-w-0">
@@ -104,7 +104,7 @@ export function ModelPill({
               переносилось на 2-3 строки и ломало высоту пилюли. Пилюля теперь на мобильном
               стоит на своей отдельной строке тулбара (не делит ряд с кнопкой отправки),
               поэтому ширина здесь щедрее, чем раньше. */}
-          <span className="truncate max-w-[110px] sm:max-w-[160px]">{current?.label ?? (model === 'llama-3.1-fast' ? 'Стандартный чат' : 'GhostLine')}</span>
+          <span className="truncate min-w-0 flex-1 sm:flex-none sm:max-w-[160px]">{current?.label ?? (model === 'llama-3.1-fast' ? 'Стандартный чат' : 'GhostLine')}</span>
           {/* Цена/статус — пилюля теперь на своей строке, места хватает и на мобильном,
               прятать больше незачем. */}
           {current && <span className="flex flex-shrink-0 whitespace-nowrap">{costLabel(current)}</span>}
@@ -125,7 +125,7 @@ export function ModelPill({
               className="fixed z-[80] rounded-xl overflow-hidden shadow-xl"
               style={{
                 left: rect.left, minWidth: '210px', maxWidth: 'calc(100vw - 24px)', maxHeight: rect.maxHeight, overflowY: 'auto',
-                background: 'var(--panel-glass-sidebar)', border: '1px solid var(--panel-glass-border)', WebkitBackdropFilter: 'blur(14px)', backdropFilter: 'blur(14px)', touchAction: 'pan-y',
+                background: 'var(--panel-glass-sidebar)', border: '1px solid var(--panel-glass-border)', WebkitBackdropFilter: 'blur(14px)', backdropFilter: 'blur(14px)', touchAction: 'pan-y', overscrollBehavior: 'contain',
                 ...(rect.direction === 'up' ? { bottom: window.innerHeight - rect.top + 6 } : { top: rect.bottom + 6 }),
               }}
             >

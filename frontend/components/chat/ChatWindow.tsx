@@ -78,7 +78,7 @@ export function ChatWindow({ onSuggestion, onUsePrompt, isLoading }: ChatWindowP
 
   return (
     <div
-      className="flex-1 overflow-y-auto overscroll-contain min-h-0 flex flex-col"
+      className="flex-1 overflow-y-auto overscroll-contain min-h-0 flex flex-col pb-3"
       style={{ touchAction: 'pan-y' }}
       onScroll={(e) => {
         const el = e.currentTarget;

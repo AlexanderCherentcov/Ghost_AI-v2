@@ -214,8 +214,13 @@ export const api = {
     list: () => request<{ chats: Chat[] }>('/chats'),
     create: (data?: { title?: string; mode?: string }) =>
       request<Chat>('/chats', { method: 'POST', body: JSON.stringify(data ?? {}) }),
-    messages: (chatId: string, before?: string) =>
-      request<{ messages: Message[] }>(`/chats/${chatId}/messages${before ? `?before=${before}` : ''}`),
+    messages: (chatId: string, before?: string, tail?: boolean) => {
+      const q = new URLSearchParams();
+      if (before) q.set('before', before);
+      if (tail) q.set('tail', '1');
+      const s = q.toString();
+      return request<{ messages: Message[] }>(`/chats/${chatId}/messages${s ? `?${s}` : ''}`);
+    },
     update: (chatId: string, data: { title?: string }) =>
       request<Chat>(`/chats/${chatId}`, { method: 'PATCH', body: JSON.stringify(data) }),
     delete: (chatId: string) =>

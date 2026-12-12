@@ -63,6 +63,23 @@ function patchOrAppendMessage(placeholder: Message, patch: Partial<Message>) {
 // который мог не заметить, — сообщение оставалось в чате без всякого ответа и выглядело как
 // «зависло». Теперь сбой ещё и пишется прямо в переписку — по прямому запросу Александра
 // после реального инцидента (лежал прокси до ИИ-провайдеров).
+async function recoverSavedAnswer(chatId: string, prompt: string): Promise<Message | null> {
+  try {
+    const { messages } = await api.chats.messages(chatId, undefined, true);
+    const wanted = prompt.trim();
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const m = messages[i];
+      if (m.role !== 'user' || m.content.trim() !== wanted) continue;
+      const next = messages[i + 1];
+      if (next?.role === 'assistant' && next.content.trim()) return next;
+      return null;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 function addFailureMessage(text: string) {
   useChatStore.getState().addMessage({
     id: `msg-${Date.now()}-fail`,
@@ -824,7 +841,7 @@ export default function ChatConversationPage() {
       // Заголовок приходит отдельным WS-событием 'title' → обрабатывается глобально в socket.ts
 
     } catch (err: any) {
-      setStreaming(false);
+      useChatStore.getState().clearStream();
       if (err.code === 'LIMIT_MESSAGES') {
         setLimitType('LIMIT_MESSAGES');
       } else if (err.code === 'LIMIT_PRO_MESSAGES' || err.code === 'LIMIT_PRO_UNAVAILABLE') {
@@ -843,7 +860,13 @@ export default function ChatConversationPage() {
       } else if (err.code === 'RATE_LIMITED') {
         showToast('Слишком быстро! Подождите минуту.', 'warning');
       } else if (err.code === 'STREAM_TIMEOUT') {
-        addFailureMessage('Сбой соединения. Попробуйте ещё раз чуть позже.');
+        const saved = await recoverSavedAnswer(id, prompt);
+        if (saved) {
+          addMessage(saved);
+          useAuthStore.getState().refreshUser();
+        } else {
+          addFailureMessage('Сбой соединения. Попробуйте ещё раз чуть позже.');
+        }
       } else {
         // Незнакомый/новый код ошибки — не оставляем пользователя без обратной связи
         addFailureMessage(err.message ?? 'Сбой. Попробуйте ещё раз чуть позже.');

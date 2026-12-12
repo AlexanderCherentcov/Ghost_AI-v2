@@ -699,7 +699,7 @@ export default function ChatPage() {
               >
                 Все модели
               </button>
-              <div className="flex flex-wrap items-center justify-center gap-2 mb-2">
+              <div className="hidden sm:flex flex-wrap items-center justify-center gap-2 mb-2">
                 {QUICK_MODES.map(({ mode, label, Icon }) => (
                   <button
                     key={mode}

@@ -6,6 +6,7 @@ import { useAuthStore } from '@/store/auth.store';
 import { api, type GalleryItem, type GalleryResponse } from '@/lib/api';
 import { capitalizeFirst } from '@/lib/utils';
 import { UserBalanceNav } from '@/components/layout/UserBalanceNav';
+import { BottomNav } from '@/components/layout/BottomNav';
 
 type DomainFilter = 'all' | 'image' | 'video';
 
@@ -184,7 +185,7 @@ export default function GalleryPage() {
   const hasMore = items.length < total;
 
   return (
-    <div className="min-h-screen bg-[var(--bg-void)] text-[var(--text-primary)]">
+    <div className={`min-h-screen bg-[var(--bg-void)] text-[var(--text-primary)] ${user ? 'pb-24 lg:pb-0' : ''}`}>
       {/* Тот же навбар, что на лендинге (app/page.tsx) — фиксированная стеклянная
           панель с реальным лого. Раньше здесь был другой, более старый паттерн
           (GhostIcon вместо картинки, обычный статичный header) — по прямому
@@ -292,6 +293,14 @@ export default function GalleryPage() {
           </div>
         )}
       </main>
+
+      {/* Галерея живёт вне оболочки приложения (она публичная), поэтому нижнее
+          меню кабинета здесь пропадало и с телефона нельзя было вернуться в чат. */}
+      {user && (
+        <div className="fixed bottom-0 inset-x-0 z-50">
+          <BottomNav />
+        </div>
+      )}
     </div>
   );
 }

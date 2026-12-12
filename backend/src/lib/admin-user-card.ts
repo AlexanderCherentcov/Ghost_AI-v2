@@ -5,6 +5,7 @@ import { prisma } from './prisma.js';
 import { redis } from './redis.js';
 import { USAGE_COUNTERS_SELECT } from './user-select.js';
 import type { InlineKeyboardMarkup } from './telegram-forum.js';
+import { accessForPlan, formatAccessSummary, loadUsage, periodStart } from '../services/usage-report.js';
 
 const PLAN_ICON: Record<string, string> = {
   FREE: '🆓', START: '🌱', BASIC: '⭐', PRO: '🚀', PRO_PLUS: '🚀', VIP: '💎', ULTRA: '🔥',
@@ -28,6 +29,11 @@ export function userActionKeyboard(userId: string): InlineKeyboardMarkup {
       [
         { text: '🚫 Бан', callback_data: `ban:${userId}` },
         { text: '✅ Разбан', callback_data: `unban:${userId}` },
+      ],
+      [
+        { text: '📅 День', callback_data: `usg:day:${userId}` },
+        { text: '📅 Неделя', callback_data: `usg:week:${userId}` },
+        { text: '📅 Месяц', callback_data: `usg:month:${userId}` },
       ],
     ],
   };
@@ -55,6 +61,8 @@ export async function fmtUserCard(userId: string): Promise<string | null> {
   const email    = user.email ? `\n📧 ${user.email}` : '';
   const banned   = isBanned ? '\n🚫 <b>ЗАБАНЕН</b>' : '';
   const billing  = user.billing ? ` (${user.billing})` : '';
+  const usage = await loadUsage({ period: 'day', since: periodStart('day'), userId: user.id });
+  const access = formatAccessSummary(accessForPlan(user.plan));
 
   return (
     `👤 <b>${escHtml(user.name ?? 'Без имени')}</b>${banned}\n` +
@@ -62,11 +70,7 @@ export async function fmtUserCard(userId: string): Promise<string | null> {
     `📅 Зарегистрирован: ${user.createdAt.toLocaleDateString('ru')}\n` +
     `📦 План: ${plan}${billing}${expires}\n\n` +
     `👻 <b>Caspers:</b> ${user.caspers_balance} (месячных: ${user.caspers_monthly})\n\n` +
-    `📊 <b>Активность сегодня:</b>\n` +
-    `💬 Чат (стд): ${user.std_messages_today}\n` +
-    `🧠 Чат (про): ${user.pro_messages_today}\n` +
-    `🖼 Картинки (нед): ${user.images_this_week}\n` +
-    `🎵 Музыка (нед): ${user.music_this_week}\n` +
-    `🎬 Видео (мес): ${user.videos_this_month}`
+    `📊 <b>Сегодня (МСК):</b> ${escHtml(usage.headline)}\n` +
+    `🔓 ${escHtml(access)}`
   );
 }

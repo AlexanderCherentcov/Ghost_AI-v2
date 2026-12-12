@@ -4,7 +4,7 @@
 import { InlineKeyboard, type Bot } from 'grammy';
 import { api } from './lib/admin-api.js';
 import { fmtUser } from './lib/admin-format.js';
-import { planKb } from './lib/admin-keyboards.js';
+import { planKb, usageKb, type StatsPeriod } from './lib/admin-keyboards.js';
 import { apiErrorMessage } from './lib/error-message.js';
 
 const ADMIN_IDS = new Set(
@@ -24,7 +24,11 @@ function cardKb(userId: string): InlineKeyboard {
     .text('➖ Caspers', `caspers_sub:${userId}`)
     .row()
     .text('🚫 Бан', `ban:${userId}`)
-    .text('✅ Разбан', `unban:${userId}`);
+    .text('✅ Разбан', `unban:${userId}`)
+    .row()
+    .text('📅 День', `usg:day:${userId}`)
+    .text('📅 Неделя', `usg:week:${userId}`)
+    .text('📅 Месяц', `usg:month:${userId}`);
 }
 
 function casperKb(userId: string, mode: 'add' | 'sub'): InlineKeyboard {
@@ -60,6 +64,21 @@ export function registerUserCardHandlers(bot: Bot): void {
       await showCard(ctx, userId);
     } catch (err) {
       await ctx.reply(`❌ Ошибка установки плана: ${apiErrorMessage(err).slice(0, 300)}`);
+    }
+  });
+
+  bot.callbackQuery(/^usg:(day|week|month):(.+)$/, async (ctx) => {
+    if (!isAdmin(ctx)) { await ctx.answerCallbackQuery({ text: 'Нет доступа', show_alert: true }); return; }
+    await ctx.answerCallbackQuery();
+    const period = ctx.match[1] as StatsPeriod;
+    const userId = ctx.match[2];
+    try {
+      const { data } = await api.get(`/users/${encodeURIComponent(userId)}/usage`, { params: { period } });
+      await ctx.editMessageText(data.text, { parse_mode: 'HTML', reply_markup: usageKb(userId, period) });
+    } catch (err) {
+      const msg = apiErrorMessage(err);
+      if (String(msg).includes('message is not modified')) return;
+      await ctx.reply(`❌ ${msg.slice(0, 300)}`);
     }
   });
 

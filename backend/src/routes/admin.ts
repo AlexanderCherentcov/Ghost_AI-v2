@@ -11,6 +11,17 @@ import { USAGE_COUNTERS_SELECT } from '../lib/user-select.js';
 import { getMaintenanceState, setMaintenanceState } from '../lib/maintenance.js';
 import { moscowDayStart, moscowMonthStart } from '../lib/msk-day.js';
 import { CHAT_MODELS } from '../config/models.js';
+import {
+  accessForPlan,
+  capTelegram,
+  formatAccessDetail,
+  formatAccessSummary,
+  formatUsageText,
+  loadUsage,
+  parsePeriod,
+  periodStart,
+} from '../services/usage-report.js';
+import { formatProviderText, getProviderSnapshot } from '../services/provider-balance.js';
 
 // ─── Схемы ─────────────────────────────────────────────────────────────────────
 
@@ -130,7 +141,35 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
     });
 
     if (!user) return reply.code(404).send({ error: 'User not found' });
-    return getUserWithBanStatus(user);
+    const withBan = await getUserWithBanStatus(user);
+    const now = new Date();
+    const usageToday = await loadUsage({ period: 'day', since: periodStart('day', now), userId: user.id });
+    const access = accessForPlan(user.plan);
+    return {
+      ...withBan,
+      usageHeadline: usageToday.headline,
+      accessSummary: formatAccessSummary(access),
+    };
+  });
+
+  // ── GET /api/admin/users/:id/usage?period=day|week|month ───────────────────
+  fastify.get('/admin/users/:id/usage', async (request, reply) => {
+    if (!checkAdminSecret(request, reply)) return;
+
+    const { id } = request.params as { id: string };
+    const period = parsePeriod((request.query as { period?: string }).period);
+    const user = await prisma.user.findFirst({
+      where: { OR: [{ id }, { telegramId: id }] },
+      select: { id: true, name: true, plan: true },
+    });
+    if (!user) return reply.code(404).send({ error: 'User not found' });
+
+    const report = await loadUsage({ period, since: periodStart(period), userId: user.id });
+    const access = accessForPlan(user.plan);
+    const text = capTelegram(
+      `${formatUsageText(report, { scope: 'user', who: user.name ?? 'Без имени' })}\n\n${formatAccessDetail(access)}`,
+    );
+    return { period, text, headline: report.headline };
   });
 
   // ── POST /api/admin/setplan ────────────────────────────────────────────────
@@ -339,6 +378,17 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
       planCounts.map((p: any) => [p.plan, p._count._all])
     );
 
+    const period = parsePeriod((request.query as { period?: string }).period);
+    const usage = await loadUsage({ period, since: periodStart(period) });
+    const providers = await getProviderSnapshot().catch(() => null);
+    const usageText = capTelegram(
+      [
+        formatUsageText(usage, { scope: 'all' }),
+        providers ? formatProviderText(providers, period) : '💵 Деньги провайдеров: не удалось проверить',
+      ].join('\n\n'),
+      2800,
+    );
+
     return {
       totalUsers,
       newToday,
@@ -359,6 +409,9 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
       revenueThisMonth: revenueThisMonth._sum.amount ?? 0,
       revenueTotal:  revenueTotal._sum.amount ?? 0,
       planCounts: planCountsMap,
+      period,
+      usageHeadline: usage.headline,
+      usageText,
     };
   });
 

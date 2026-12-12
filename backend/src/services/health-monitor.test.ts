@@ -4,6 +4,7 @@ import { evaluateHealth, parseMemAvailableMb, parseRedisUsedMb } from './health-
 // Импорт модуля тянет Redis и Telegram — для чистых функций они не нужны (vi.mock поднимается выше импортов).
 vi.mock('../lib/redis.js', () => ({ redis: {} }));
 vi.mock('./admin-notify.js', () => ({ notifyAdmins: vi.fn() }));
+vi.mock('./provider-balance.js', () => ({ checkProviderBalances: vi.fn(async () => []) }));
 
 const OK = { diskUsedPercent: 40, diskFreeGb: 18, memAvailableMb: 1200, redisUsedMb: 5 };
 

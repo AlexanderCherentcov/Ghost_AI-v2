@@ -26,3 +26,29 @@ export function moscowMonthStart(now: Date): Date {
   const { year, month } = moscowDateParts(now);
   return new Date(`${year}-${month}-01T00:00:00+03:00`);
 }
+
+/** Понедельник 00:00 МСК той недели, в которую попадает now. */
+export function moscowWeekStart(now: Date): Date {
+  const start = moscowDayStart(now);
+  const weekday = new Intl.DateTimeFormat('en-US', { timeZone: MSK, weekday: 'short' }).format(now);
+  const index: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+  const sinceMonday = (index[weekday] ?? 1) === 0 ? 6 : (index[weekday] ?? 1) - 1;
+  return new Date(start.getTime() - sinceMonday * 24 * 60 * 60 * 1000);
+}
+
+export function moscowYmd(now: Date): string {
+  const { year, month, day } = moscowDateParts(now);
+  return `${year}-${month}-${day}`;
+}
+
+export type MoscowPeriod = 'day' | 'week' | 'month';
+
+/** Стабильный id периода для снимков баланса: день, понедельник недели, месяц. */
+export function moscowPeriodId(period: MoscowPeriod, now: Date): string {
+  if (period === 'month') {
+    const { year, month } = moscowDateParts(now);
+    return `${year}-${month}`;
+  }
+  if (period === 'week') return moscowYmd(moscowWeekStart(now));
+  return moscowYmd(now);
+}

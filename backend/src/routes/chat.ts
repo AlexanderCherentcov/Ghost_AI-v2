@@ -429,7 +429,13 @@ export default async function chatRoutes(fastify: FastifyInstance) {
         // Сохраняем сообщение пользователя
         const userContent = prompt || (imageUrl ? '[Изображение]' : '');
         await prisma.message.create({
-          data: { chatId, userId, role: 'user', content: encrypt(userContent), mode: 'chat', tokensCost: 0, mediaUrl: imageUrl ?? null },
+          data: {
+            chatId, userId, role: 'user', content: encrypt(userContent), mode: 'chat', tokensCost: 0,
+            mediaUrl: imageUrl ?? null,
+            // Какую модель запросили. Если ответ не сохранится, в статистике видно
+            // «без ответа», а у новых сообщений ещё и модель. Раньше поле было пустым.
+            provider: spec.id,
+          },
         });
 
         // Стримим от провайдера

@@ -56,12 +56,8 @@ export function fmtUser(u: any): string {
     `📅 Зарегистрирован: ${new Date(u.createdAt).toLocaleDateString('ru')}\n` +
     `📦 План: ${plan}${billing}${expires}\n\n` +
     `👻 <b>Caspers:</b> ${u.caspers_balance ?? 0} (месячных: ${u.caspers_monthly ?? 0})\n\n` +
-    `📊 <b>Активность сегодня:</b>\n` +
-    `💬 Чат (стд): ${u.std_messages_today ?? 0}\n` +
-    `🧠 Чат (про): ${u.pro_messages_today ?? 0}\n` +
-    `🖼 Картинки (нед): ${u.images_this_week ?? 0}\n` +
-    `🎵 Музыка (нед): ${u.music_this_week ?? 0}\n` +
-    `🎬 Видео (мес): ${u.videos_this_month ?? 0}`
+    `📊 <b>Сегодня (МСК):</b> ${esc(u.usageHeadline ?? 'откройте день, неделю или месяц')}\n` +
+    `🔓 ${esc(u.accessSummary ?? 'модели — кнопки периода')}`
   );
 }
 
@@ -89,13 +85,7 @@ export function fmtStats(s: any): string {
     `👥 Всего пользователей: <b>${s.totalUsers}</b>\n` +
     `🆕 Новых сегодня: <b>${s.newToday}</b> · за месяц: <b>${s.newThisMonth}</b>\n` +
     `💬 Из новых написали в чат: <b>${s.newUsersChatted ?? 0}</b> из <b>${s.newToday}</b>\n\n` +
-    `📈 <b>Использование сегодня (МСК):</b>\n` +
-    `  💬 Чат: <b>${s.chatToday ?? 0}</b> сообщ. · <b>${s.chatUsersToday ?? 0}</b> чел.\n` +
-    `  🧠 Платный чат: <b>${s.proChatToday ?? 0}</b>\n` +
-    `  🖼 Картинки: <b>${s.imagesToday ?? 0}</b>\n` +
-    `  🎵 Музыка: <b>${s.musicToday ?? 0}</b>\n` +
-    `  🎬 Видео: <b>${s.videosToday ?? 0}</b>\n` +
-    `  👻 Caspers потрачено: <b>${s.caspersSpentToday ?? 0}</b>\n\n` +
+    `${s.usageText ?? `📈 Сегодня: чат ${s.chatToday ?? 0}, Caspers ${s.caspersSpentToday ?? 0}`}\n\n` +
     `💰 <b>Платежи:</b>\n` +
     `  Сегодня: <b>${s.paymentsToday}</b> · <b>${(s.revenueToday ?? 0).toLocaleString('ru')} ₽</b>\n` +
     `  За месяц: <b>${s.paymentsThisMonth}</b> · <b>${(s.revenueThisMonth ?? 0).toLocaleString('ru')} ₽</b>\n` +
@@ -116,6 +106,7 @@ export async function quickStats(): Promise<string> {
       `👻 <b>GhostLine Admin Panel</b>\n\n` +
       `👥 Пользователей: <b>${s.totalUsers}</b>` +
       (s.newToday > 0 ? ` <i>(+${s.newToday} сегодня)</i>` : '') + '\n' +
+      `💬 Сегодня: ${s.usageHeadline ?? 'нет данных'}\n` +
       `💰 Сегодня: <b>${(s.revenueToday ?? 0).toLocaleString('ru')} ₽</b>\n` +
       `💵 Всего: <b>${(s.revenueTotal ?? 0).toLocaleString('ru')} ₽</b>\n\n` +
       `<i>${planLines}</i>`

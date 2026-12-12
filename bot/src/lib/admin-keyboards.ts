@@ -83,6 +83,29 @@ export function promoDetailKb(code: string): InlineKeyboard {
     .text('⬅ Список', 'pl:1');
 }
 
+export type StatsPeriod = 'day' | 'week' | 'month';
+
+export function statsKb(period: StatsPeriod = 'day'): InlineKeyboard {
+  const mark = (value: StatsPeriod, label: string) => (value === period ? `· ${label}` : label);
+  return new InlineKeyboard()
+    .text(mark('day', 'День'), 'stats:day')
+    .text(mark('week', 'Неделя'), 'stats:week')
+    .text(mark('month', 'Месяц'), 'stats:month')
+    .row()
+    .text('🔄 Обновить', `stats:${period}`)
+    .text('🏠 Меню', 'menu');
+}
+
+export function usageKb(userId: string, period: StatsPeriod): InlineKeyboard {
+  const mark = (value: StatsPeriod, label: string) => (value === period ? `· ${label}` : label);
+  return new InlineKeyboard()
+    .text(mark('day', 'День'), `usg:day:${userId}`)
+    .text(mark('week', 'Неделя'), `usg:week:${userId}`)
+    .text(mark('month', 'Месяц'), `usg:month:${userId}`)
+    .row()
+    .text('⬅ Карточка', `u:${userId}`);
+}
+
 export function userKb(userId: string): InlineKeyboard {
   return new InlineKeyboard()
     .text('📦 Изменить план', `plan_menu:${userId}`)
@@ -93,6 +116,10 @@ export function userKb(userId: string): InlineKeyboard {
     .row()
     .text('🚫 Бан', `ban:${userId}`)
     .text('✅ Разбан', `unban:${userId}`)
+    .row()
+    .text('📅 День', `usg:day:${userId}`)
+    .text('📅 Неделя', `usg:week:${userId}`)
+    .text('📅 Месяц', `usg:month:${userId}`)
     .row()
     .text('⬅ Список', 'ul:1')
     .text('🏠 Меню', 'menu');

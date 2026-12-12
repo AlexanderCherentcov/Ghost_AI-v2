@@ -36,6 +36,7 @@ import { watchDockerEvents } from './lib/docker-events.js';
 import { esc, fmtUser, fmtUserList, fmtStats, quickStats, fmtHealth, fmtPromoShort, fmtPromoDetail, fmtMaintenance } from './lib/admin-format.js';
 import {
   mainKb, promoListKb, promoDetailKb, userKb, planKb, userListKb, serverKb, maintenanceKb,
+  statsKb, usageKb, type StatsPeriod,
   ADMIN_KEYBOARD, KB_START, KB_USERS, KB_STATS, KB_PROMOS, KB_HEALTH, KB_SERVER, KB_MAINT,
 } from './lib/admin-keyboards.js';
 import { telegramClientOptions } from './lib/telegram-proxy.js';
@@ -316,18 +317,20 @@ bot.command('delpromo', async (ctx) => {
   }
 });
 
-async function sendStatsMsg(ctx: any): Promise<void> {
+async function sendStatsMsg(ctx: any, period: StatsPeriod = 'day', edit = false): Promise<void> {
   try {
-    const { data } = await api.get('/stats');
-    await ctx.reply(fmtStats(data), { parse_mode: 'HTML',
-      reply_markup: new InlineKeyboard().text('🔄 Обновить', 'stats').text('🏠 Меню', 'menu'),
-    });
+    const { data } = await api.get('/stats', { params: { period } });
+    const extra = { parse_mode: 'HTML' as const, reply_markup: statsKb(period) };
+    if (edit) await ctx.editMessageText(fmtStats(data), extra);
+    else await ctx.reply(fmtStats(data), extra);
   } catch (err: any) {
-    await ctx.reply(`❌ Ошибка: ${apiErrorMessage(err)}`);
+    const msg = apiErrorMessage(err);
+    if (edit && String(msg).includes('message is not modified')) return;
+    await ctx.reply(`❌ Ошибка: ${msg}`);
   }
 }
 
-bot.command('stats', sendStatsMsg);
+bot.command('stats', (ctx) => sendStatsMsg(ctx));
 
 async function sendHealthMsg(ctx: any): Promise<void> {
   try {
@@ -499,17 +502,22 @@ bot.callbackQuery('menu', async (ctx) => {
   }
 });
 
-bot.callbackQuery('stats', async (ctx) => {
+bot.callbackQuery(/^stats(?::(day|week|month))?$/, async (ctx) => {
   await ctx.answerCallbackQuery();
+  const period = (ctx.match[1] ?? 'day') as StatsPeriod;
+  await sendStatsMsg(ctx, period, true);
+});
+
+bot.callbackQuery(/^usg:(day|week|month):(.+)$/, async (ctx) => {
+  await ctx.answerCallbackQuery();
+  const period = ctx.match[1] as StatsPeriod;
+  const userId = ctx.match[2];
   try {
-    const { data } = await api.get('/stats');
-    await ctx.editMessageText(fmtStats(data), {
-      parse_mode: 'HTML',
-      reply_markup: new InlineKeyboard().text('🔄 Обновить', 'stats').text('🏠 Меню', 'menu'),
-    });
+    const { data } = await api.get(`/users/${encodeURIComponent(userId)}/usage`, { params: { period } });
+    await ctx.editMessageText(data.text, { parse_mode: 'HTML', reply_markup: usageKb(userId, period) });
   } catch (err: any) {
     const msg = apiErrorMessage(err);
-    console.error('[AdminBot] stats callback error:', msg);
+    if (String(msg).includes('message is not modified')) return;
     await ctx.reply(`❌ Ошибка статистики: ${String(msg).slice(0, 300)}`);
   }
 });

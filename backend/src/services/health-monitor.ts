@@ -9,6 +9,7 @@
 import { readFile, statfs } from 'node:fs/promises';
 import { redis } from '../lib/redis.js';
 import { notifyAdmins } from './admin-notify.js';
+import { checkProviderBalances } from './provider-balance.js';
 
 const CHECK_INTERVAL_MS = 10 * 60_000;
 // Повторный алерт по тому же поводу — не чаще, чем раз в 6 часов.
@@ -99,6 +100,12 @@ export async function runHealthCheck(): Promise<Alert[]> {
     // SET NX EX — повторные алерты по тому же поводу гасятся на 6 часов и переживают рестарт backend.
     const first = await redis.set(`health_alert:${alert.key}`, '1', 'EX', ALERT_COOLDOWN_SECONDS, 'NX').catch(() => null);
     if (first === 'OK') await notifyAdmins(alert.text);
+  }
+  try {
+    // Свой кулдаун внутри: повтор «кончаются деньги» не чаще раза в 6 часов.
+    alerts.push(...await checkProviderBalances());
+  } catch (err) {
+    console.error('[HealthMonitor] Баланс провайдера:', err instanceof Error ? err.message : err);
   }
   return alerts;
 }

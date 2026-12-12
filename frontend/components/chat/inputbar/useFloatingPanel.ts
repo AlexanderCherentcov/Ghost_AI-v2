@@ -37,8 +37,11 @@ export function useFloatingPanel(open: boolean, preferredDirection: 'up' | 'down
     const offsetLeft = vv?.offsetLeft ?? 0;
     const viewHeight = vv?.height ?? window.innerHeight;
     const margin = 12;
+    // На телефоне нижнее меню лежит в видимой области. Без этого запаса
+    // список, открытый вниз, уходит под вкладки.
+    const phoneNav = window.matchMedia('(max-width: 1023px)').matches ? 72 : 0;
     const spaceAbove = r.top - margin;
-    const spaceBelow = viewHeight - r.bottom - margin;
+    const spaceBelow = viewHeight - r.bottom - margin - phoneNav;
     const preferred = preferredDirection === 'up' ? spaceAbove : spaceBelow;
     const other = preferredDirection === 'up' ? spaceBelow : spaceAbove;
     const direction = other > preferred ? (preferredDirection === 'up' ? 'down' : 'up') : preferredDirection;

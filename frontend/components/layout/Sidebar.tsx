@@ -193,8 +193,8 @@ export function Sidebar() {
     <motion.aside
       animate={{ width: sidebarOpen ? 260 : 60 }}
       transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-      className="flex flex-col h-screen border-r flex-shrink-0 overflow-hidden"
-      style={{ position: 'fixed', top: 0, left: 0, zIndex: 40, background: 'var(--panel-glass-sidebar)', borderColor: 'var(--panel-glass-border)', WebkitBackdropFilter: 'blur(14px)', backdropFilter: 'blur(14px)' }}
+      className="flex flex-col border-r flex-shrink-0 overflow-hidden"
+      style={{ position: 'fixed', top: 'var(--app-top, 0px)', left: 0, height: 'var(--app-h, 100dvh)', zIndex: 40, background: 'var(--panel-glass-sidebar)', borderColor: 'var(--panel-glass-border)', WebkitBackdropFilter: 'blur(14px)', backdropFilter: 'blur(14px)' }}
     >
       {/* Лого + переключатель — две разные раскладки, чтобы избежать обрезки при переполнении */}
       {sidebarOpen ? (

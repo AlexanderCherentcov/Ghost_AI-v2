@@ -114,7 +114,7 @@ function GalleryCard({ item, canLike, onLikeChange }: {
       )}
 
       <div
-        className="absolute inset-0 flex flex-col justify-end p-3 opacity-0 group-hover:opacity-100 transition-opacity"
+        className="absolute inset-0 flex flex-col justify-end p-3 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity pointer-events-none"
         style={{ background: 'linear-gradient(180deg, transparent 40%, rgba(5,3,17,.92) 100%)' }}
       >
         <p className="text-[12px] text-white/90 line-clamp-2 mb-1">{item.prompt}</p>
@@ -190,7 +190,7 @@ export default function GalleryPage() {
           панель с реальным лого. Раньше здесь был другой, более старый паттерн
           (GhostIcon вместо картинки, обычный статичный header) — по прямому
           замечанию Александра "галерея в старом дизайне". */}
-      <nav className="sticky top-0 z-50 border-b border-[var(--panel-glass-border)] backdrop-blur-xl bg-[rgba(6,5,14,0.72)]">
+      <nav className="sticky top-0 z-50 border-b border-[var(--panel-glass-border)] backdrop-blur-xl bg-[rgba(6,5,14,0.72)]" style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}>
         <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2.5">
             <img

@@ -181,7 +181,7 @@ export default function HistoryPage() {
       </div>
 
       {/* Список чатов */}
-      <div className="flex-1 overflow-y-auto py-3">
+      <div className="flex-1 overflow-y-auto py-3" style={{ touchAction: 'pan-y' }}>
         <Section label="Сегодня"    items={grouped.today} />
         <Section label="Вчера"      items={grouped.yesterday} />
         <Section label="Эта неделя" items={grouped.week} />

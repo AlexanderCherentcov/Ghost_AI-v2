@@ -143,7 +143,7 @@ function DiscoveryCard({ item, domain, onPick, onDetails }: { item: DiscoveryIte
         <button
           type="button"
           onClick={(e) => { e.stopPropagation(); onDetails(item); }}
-          className="absolute top-2.5 left-2.5 z-10 text-[10px] font-semibold px-2 py-1 rounded-md transition-colors hover:brightness-125"
+          className="absolute top-2.5 left-2.5 z-10 text-[10px] font-semibold px-3 min-h-11 rounded-md transition-colors hover:brightness-125 touch-manipulation"
           style={{ background: 'rgba(5,3,17,.55)', color: 'rgba(255,255,255,.85)' }}
         >
           Подробнее

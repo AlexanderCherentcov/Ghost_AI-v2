@@ -129,7 +129,7 @@ export default function BillingPage() {
   const casperPPU = pricePerCasper(casperSlider, casperTiers);
 
   return (
-    <div className="flex flex-col flex-1 min-h-0 overflow-y-auto">
+    <div className="flex flex-col flex-1 min-h-0 overflow-y-auto" style={{ touchAction: 'pan-y' }}>
       <div className="px-6 py-5 border-b border-[var(--border)]">
         <h1 className="text-xl font-medium text-white">Тарифы</h1>
         <p className="text-sm text-[rgba(255,255,255,0.55)] mt-1">
@@ -225,14 +225,14 @@ export default function BillingPage() {
         <div className="space-y-4">
           <div className="flex items-center justify-between flex-wrap gap-3">
             <h2 className="text-sm font-medium text-[rgba(255,255,255,0.5)] uppercase tracking-wider">Подписки</h2>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
               <input
                 type="text"
                 value={promoCode}
                 onChange={(e) => setPromoCode(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleApplyPromo()}
                 placeholder="Промокод на скидку"
-                className="input-ghost h-9 text-sm w-48"
+                className="input-ghost h-9 text-sm min-w-0 flex-1 sm:w-48"
                 style={{ height: '36px' }}
               />
               <button

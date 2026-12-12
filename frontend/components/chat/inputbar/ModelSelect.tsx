@@ -82,7 +82,7 @@ export function ModelSelect({
               transition={{ duration: 0.12 }}
               className="fixed z-[80] bg-[var(--bg-elevated)] border border-[var(--border)] rounded-xl overflow-hidden shadow-xl"
               style={{
-                left: rect.left, minWidth: '240px', maxWidth: 'calc(100vw - 24px)', maxHeight: rect.maxHeight, overflowY: 'auto',
+                left: rect.left, minWidth: '240px', maxWidth: 'calc(100vw - 24px)', maxHeight: rect.maxHeight, overflowY: 'auto', touchAction: 'pan-y',
                 ...(rect.direction === 'up' ? { bottom: window.innerHeight - rect.top + 6 } : { top: rect.bottom + 6 }),
               }}
             >

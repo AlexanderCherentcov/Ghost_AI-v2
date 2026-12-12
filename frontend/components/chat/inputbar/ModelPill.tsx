@@ -95,7 +95,7 @@ export function ModelPill({
         ref={triggerRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center justify-between gap-1.5 px-3 py-[7px] rounded-[9px] border text-[13px] font-semibold transition-all hover:border-[var(--accent-border)] flex-shrink-0 min-w-0 w-full sm:w-auto"
+        className="flex items-center justify-between gap-1.5 px-3 py-[7px] min-h-11 rounded-[9px] border text-[13px] font-semibold transition-all hover:border-[var(--accent-border)] flex-shrink-0 min-w-0 w-full sm:w-auto touch-manipulation"
         style={{ background: 'var(--panel-glass)', borderColor: 'rgba(148,163,184,.2)', color: 'var(--text-primary)' }}
       >
         <span className="flex items-center gap-1.5 min-w-0">
@@ -125,7 +125,7 @@ export function ModelPill({
               className="fixed z-[80] rounded-xl overflow-hidden shadow-xl"
               style={{
                 left: rect.left, minWidth: '210px', maxWidth: 'calc(100vw - 24px)', maxHeight: rect.maxHeight, overflowY: 'auto',
-                background: 'var(--panel-glass-sidebar)', border: '1px solid var(--panel-glass-border)', WebkitBackdropFilter: 'blur(14px)', backdropFilter: 'blur(14px)',
+                background: 'var(--panel-glass-sidebar)', border: '1px solid var(--panel-glass-border)', WebkitBackdropFilter: 'blur(14px)', backdropFilter: 'blur(14px)', touchAction: 'pan-y',
                 ...(rect.direction === 'up' ? { bottom: window.innerHeight - rect.top + 6 } : { top: rect.bottom + 6 }),
               }}
             >
@@ -141,7 +141,7 @@ export function ModelPill({
                     setOpen(false);
                   }}
                   className={cn(
-                    'w-full text-left px-4 py-2.5 text-[12px] transition-colors flex items-center gap-2 justify-between hover:bg-[var(--accent-dim)]',
+                    'w-full text-left px-4 py-2.5 min-h-11 text-[12px] transition-colors flex items-center gap-2 justify-between hover:bg-[var(--accent-dim)] touch-manipulation',
                     model === opt.id ? 'text-accent' : ''
                   )}
                   style={model !== opt.id ? { color: 'var(--text-primary)' } : {}}

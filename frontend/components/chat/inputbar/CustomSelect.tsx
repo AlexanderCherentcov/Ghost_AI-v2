@@ -31,7 +31,7 @@ export function CustomSelect<T extends string>({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center justify-between gap-1.5 px-3 py-[7px] rounded-[9px] border text-[13px] font-semibold transition-all hover:border-[var(--accent-border)] flex-shrink-0 w-full sm:w-auto"
+        className="flex items-center justify-between gap-1.5 px-3 py-[7px] min-h-11 rounded-[9px] border text-[13px] font-semibold transition-all hover:border-[var(--accent-border)] flex-shrink-0 w-full sm:w-auto touch-manipulation"
         style={{ background: 'var(--panel-glass)', borderColor: 'rgba(148,163,184,.2)', color: 'var(--text-primary)' }}
       >
         <span className="flex items-center gap-1.5 min-w-0">

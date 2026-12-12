@@ -458,7 +458,7 @@ export function InputBar({
   );
 
   return (
-    <div className="flex-shrink-0 px-4 pt-2 pb-0 lg:pb-4">
+    <div className="flex-shrink-0 px-4 pt-2 pb-0 lg:pb-4" style={{ touchAction: 'manipulation' }}>
       <div className="max-w-[720px] mx-auto">
 
         {/* Выезжающие виджеты — свой скролл, чтобы на короткой высоте окна не выталкивать
@@ -683,7 +683,7 @@ export function InputBar({
                     onClick={onStop}
                     whileTap={{ scale: 0.92 }}
                     type="button"
-                    className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 bg-[rgba(255,255,255,0.08)] hover:bg-[rgba(255,255,255,0.14)] transition-all"
+                    className="w-11 h-11 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center flex-shrink-0 bg-[rgba(255,255,255,0.08)] hover:bg-[rgba(255,255,255,0.14)] transition-all"
                   >
                     <span className="w-3 h-3 rounded-sm bg-white block" />
                   </motion.button>
@@ -694,7 +694,7 @@ export function InputBar({
                     whileTap={{ scale: 0.92 }}
                     type="button"
                     className={cn(
-                      'w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 transition-all focus:outline-none',
+                      'w-11 h-11 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center flex-shrink-0 transition-all focus:outline-none touch-manipulation',
                       hasContent && !disabled
                         ? 'bg-accent text-white hover:opacity-90'
                         : 'bg-[var(--bg-elevated)] cursor-not-allowed opacity-40'

@@ -30,15 +30,27 @@ export function useFloatingPanel(open: boolean, preferredDirection: 'up' | 'down
     const el = triggerRef.current;
     if (!el) return;
     const r = el.getBoundingClientRect();
+    // На iOS position:fixed считается от layout viewport, а rect — от видимого.
+    // Без сдвига на offsetTop список моделей открывается мимо пальца.
+    const vv = window.visualViewport;
+    const offsetTop = vv?.offsetTop ?? 0;
+    const offsetLeft = vv?.offsetLeft ?? 0;
+    const viewHeight = vv?.height ?? window.innerHeight;
     const margin = 12;
     const spaceAbove = r.top - margin;
-    const spaceBelow = window.innerHeight - r.bottom - margin;
+    const spaceBelow = viewHeight - r.bottom - margin;
     const preferred = preferredDirection === 'up' ? spaceAbove : spaceBelow;
     const other = preferredDirection === 'up' ? spaceBelow : spaceAbove;
     const direction = other > preferred ? (preferredDirection === 'up' ? 'down' : 'up') : preferredDirection;
     const available = direction === 'up' ? spaceAbove : spaceBelow;
     const maxHeight = Math.max(120, Math.min(360, available));
-    setRect({ left: r.left, top: r.top, bottom: r.bottom, maxHeight, direction });
+    setRect({
+      left: r.left + offsetLeft,
+      top: r.top + offsetTop,
+      bottom: r.bottom + offsetTop,
+      maxHeight,
+      direction,
+    });
   }, [preferredDirection]);
 
   useLayoutEffect(() => {
@@ -50,9 +62,13 @@ export function useFloatingPanel(open: boolean, preferredDirection: 'up' | 'down
     function onScrollOrResize() { updateRect(); }
     window.addEventListener('scroll', onScrollOrResize, true);
     window.addEventListener('resize', onScrollOrResize);
+    window.visualViewport?.addEventListener('resize', onScrollOrResize);
+    window.visualViewport?.addEventListener('scroll', onScrollOrResize);
     return () => {
       window.removeEventListener('scroll', onScrollOrResize, true);
       window.removeEventListener('resize', onScrollOrResize);
+      window.visualViewport?.removeEventListener('resize', onScrollOrResize);
+      window.visualViewport?.removeEventListener('scroll', onScrollOrResize);
     };
   }, [open, updateRect]);
 

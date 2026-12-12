@@ -115,7 +115,7 @@ function DiscoveryCard({ item, domain, onPick, onDetails }: { item: DiscoveryIte
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(item.id); } }}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
-      className="relative flex-shrink-0 snap-start rounded-2xl overflow-hidden text-left transition-transform duration-200 hover:-translate-y-0.5 cursor-pointer"
+      className="relative flex-shrink-0 snap-start rounded-2xl overflow-hidden text-left transition-transform duration-200 hover:-translate-y-0.5 cursor-pointer touch-manipulation"
       style={{ width: 'var(--discovery-card-size, 184px)', height: 'var(--discovery-card-size, 184px)', background: style.gradient, border: '1px solid var(--panel-glass-border)' }}
     >
       {/* Реальный пример вывода модели, когда он есть в реестре — заменяет цветную заглушку
@@ -322,7 +322,10 @@ function SliderArrow({ dir, onClick }: { dir: 'left' | 'right'; onClick: () => v
       onClick={onClick}
       aria-label={dir === 'left' ? 'Прокрутить назад' : 'Прокрутить вперёд'}
       className={cn(
-        'absolute top-1/2 -translate-y-1/2 z-10 w-11 h-11 rounded-full flex items-center justify-center transition-transform hover:scale-105 active:scale-95',
+        'absolute top-1/2 -translate-y-1/2 z-10 w-11 h-11 rounded-full items-center justify-center transition-transform hover:scale-105 active:scale-95',
+        // На телефоне стрелка лежит поверх карточек и съедает нажатие — модель не выбирается.
+        // Листать ряд там можно свайпом.
+        'hidden sm:flex',
         dir === 'left' ? '-left-1 sm:-left-4' : '-right-1 sm:-right-4'
       )}
       style={{ background: 'var(--bg-elevated)', border: '1px solid var(--panel-glass-border)', color: 'var(--text-primary)', boxShadow: '0 4px 14px -4px rgba(0,0,0,.5)', WebkitBackdropFilter: 'blur(8px)', backdropFilter: 'blur(8px)' }}
@@ -376,7 +379,7 @@ function ModelDiscoveryRow({ title, items, domain, onPick, onDetails }: { title:
           {DOMAIN_TAGLINE[domain]}
         </p>
       </div>
-      <div ref={scrollerRef} className="flex gap-3 overflow-x-auto scroll-smooth snap-x snap-proximity pb-5">
+      <div ref={scrollerRef} className="flex gap-3 overflow-x-auto scroll-smooth snap-x snap-proximity pb-5" style={{ touchAction: 'pan-x' }}>
         {items.map((item) => (
           <DiscoveryCard key={item.id} item={item} domain={domain} onPick={onPick} onDetails={onDetails} />
         ))}
@@ -619,7 +622,7 @@ export default function ChatPage() {
             {/* Витрина возможностей — реальные модели с бэкенда, все домены сразу
                 (структура GPTunneL), не спрятаны за пилюлями. */}
             {models ? (
-              <div className="flex-1 min-h-0 overflow-y-auto px-6 pt-6 pb-6 [@media(max-height:560px)]:pt-2 [@media(max-height:560px)]:pb-3 [@media(max-height:560px)]:[--discovery-card-size:128px]">
+              <div className="flex-1 min-h-0 overflow-y-auto px-6 pt-6 pb-6 [@media(max-height:560px)]:pt-2 [@media(max-height:560px)]:pb-3 [@media(max-height:560px)]:[--discovery-card-size:128px]" style={{ touchAction: 'pan-y' }}>
                 <div className="w-full space-y-10 [@media(max-height:560px)]:space-y-4">
                   <ModelDiscoveryRow
                     title="Чат"

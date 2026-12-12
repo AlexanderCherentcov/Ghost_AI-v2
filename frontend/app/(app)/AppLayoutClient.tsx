@@ -143,7 +143,11 @@ export function AppLayoutClient({ children }: { children: React.ReactNode }) {
         className={`flex-1 flex flex-col min-h-0 overflow-hidden transition-[margin] duration-300 ease-in-out ${sidebarOpen ? 'lg:ml-[260px]' : 'lg:ml-[60px]'}`}
         style={{ minWidth: 0 }}
       >
-        <main className="flex-1 flex flex-col min-h-0 overflow-hidden">
+        {/* touch-action: manipulation — иначе с оболочки (touch-action: none, чтобы
+            iOS не прокручивал страницу при клавиатуре) нажатия по кнопкам чата
+            не доходят: выбор модели и отправка на телефоне просто молчат.
+            Скроллеры ниже задают свой pan-y / pan-x и это перекрывают. */}
+        <main className="flex-1 flex flex-col min-h-0 overflow-hidden" style={{ touchAction: 'manipulation' }}>
           {children}
         </main>
         {/* BottomNav в обычном flex-потоке (не fixed) — надёжно работает во всех браузерах */}

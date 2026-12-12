@@ -59,7 +59,7 @@ export function ModelSelect({
         ref={triggerRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[12px] font-medium transition-all hover:border-[rgba(255,255,255,0.2)] min-w-0 max-w-full"
+        className="flex items-center gap-1.5 px-2.5 py-1 min-h-11 rounded-lg border text-[12px] font-medium transition-all hover:border-[rgba(255,255,255,0.2)] min-w-0 max-w-full touch-manipulation"
         style={{ background: 'rgba(255,255,255,0.04)', borderColor: 'var(--border)', color: 'var(--text-primary)' }}
       >
         {triggerIcon && <span className="flex-shrink-0 opacity-70">{triggerIcon}</span>}

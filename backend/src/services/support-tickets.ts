@@ -254,6 +254,22 @@ export async function findTicketByTopicId(topicId: number): Promise<SupportTicke
   return prisma.supportTicket.findFirst({ where: { topicId }, orderBy: { createdAt: 'desc' } });
 }
 
+/** Переписка пользователя с сайта — ответ оператора из Telegram показывается здесь. */
+export async function listUserThread(userId: string): Promise<Array<{ id: string; direction: 'IN' | 'OUT'; text: string; createdAt: Date }>> {
+  const ticket = await prisma.supportTicket.findFirst({
+    where: { userId },
+    orderBy: { updatedAt: 'desc' },
+    include: { messages: { orderBy: { createdAt: 'asc' }, take: 50 } },
+  });
+  if (!ticket) return [];
+  return ticket.messages.map((m) => ({
+    id: m.id,
+    direction: m.direction,
+    text: m.text,
+    createdAt: m.createdAt,
+  }));
+}
+
 export function ticketAcceptedMessage(): string {
   return USER_MESSAGES.ticketAccepted;
 }

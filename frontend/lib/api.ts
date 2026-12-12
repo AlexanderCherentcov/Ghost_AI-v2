@@ -228,6 +228,7 @@ export const api = {
       request<{ status: string; plan: string | null }>(
         `/payments/status/${yokassaId}`
       ),
+    sync: () => request<{ applied: number }>('/payments/sync', { method: 'POST' }),
   },
 
   promo: {
@@ -296,6 +297,8 @@ export const api = {
         method: 'POST',
         body: JSON.stringify(data),
       }),
+    thread: () =>
+      request<{ messages: Array<{ id: string; direction: 'IN' | 'OUT'; text: string; createdAt: string }> }>('/support/thread'),
   },
 
   generate: {

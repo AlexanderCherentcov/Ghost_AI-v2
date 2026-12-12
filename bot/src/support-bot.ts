@@ -9,6 +9,7 @@
 import { Bot } from 'grammy';
 import { registerSupportHandlers } from './support-admin.js';
 import { registerUserIntakeHandlers } from './support-user-intake.js';
+import { registerUserCardHandlers } from './support-user-card.js';
 import { telegramClientOptions } from './lib/telegram-proxy.js';
 
 const BOT_TOKEN = process.env.SUPPORT_BOT_TOKEN;
@@ -20,6 +21,7 @@ const bot = new Bot(BOT_TOKEN, { client: telegramClientOptions() });
 // независимые обработчики, каждый игнорирует чужой тип чата через next().
 registerUserIntakeHandlers(bot);
 registerSupportHandlers(bot);
+registerUserCardHandlers(bot);
 
 bot.catch((err) => {
   // Игнорируем ошибки просроченных / уже отвеченных callback query — безобидная гонка

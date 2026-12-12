@@ -711,7 +711,7 @@ bot.callbackQuery(/^plan_menu:(.+)$/, async (ctx) => {
   });
 });
 
-bot.callbackQuery(/^sp:(.+):([A-Z]+)$/, async (ctx) => {
+bot.callbackQuery(/^sp:(.+):([A-Z_]+)$/, async (ctx) => {
   const [, userId, plan] = ctx.match;
   await ctx.answerCallbackQuery(`Устанавливаю ${plan}...`);
   try {

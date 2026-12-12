@@ -1,9 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/store/auth.store';
+
+type ThreadMessage = { id: string; direction: 'IN' | 'OUT'; text: string; createdAt: string };
 
 export function SupportWidget() {
   const { user } = useAuthStore();
@@ -13,6 +15,7 @@ export function SupportWidget() {
   const [sending, setSending] = useState(false);
   const [sent, setSent]       = useState(false);
   const [error, setError]     = useState('');
+  const [thread, setThread]   = useState<ThreadMessage[]>([]);
 
   async function handleSend() {
     if (!message.trim()) return;
@@ -24,14 +27,36 @@ export function SupportWidget() {
         message: message.trim(),
         email: user ? undefined : email.trim(),
       });
-      setSent(true);
+      setSent(!user);
       setMessage('');
+      if (user) {
+        setThread((prev) => [...prev, {
+          id: `local-${Date.now()}`,
+          direction: 'IN',
+          text: message.trim(),
+          createdAt: new Date().toISOString(),
+        }]);
+      }
     } catch {
       setError('Не удалось отправить. Попробуйте позже.');
     } finally {
       setSending(false);
     }
   }
+
+  useEffect(() => {
+    if (!open || !user) return;
+    let stop = false;
+    async function load() {
+      try {
+        const data = await api.support.thread();
+        if (!stop) setThread(data.messages);
+      } catch { /* окно поддержки не должно ронять страницу */ }
+    }
+    load();
+    const timer = setInterval(load, 8000);
+    return () => { stop = true; clearInterval(timer); };
+  }, [open, user]);
 
   function handleClose() {
     setOpen(false);
@@ -94,7 +119,7 @@ export function SupportWidget() {
               <div className="text-center py-4">
                 <p className="text-accent text-2xl mb-2">✓</p>
                 <p className="text-white text-sm font-medium mb-1">Сообщение отправлено!</p>
-                <p className="text-[rgba(255,255,255,0.6)] text-xs">Мы ответим на ваш email.</p>
+                <p className="text-[rgba(255,255,255,0.6)] text-xs">Ответ появится здесь, если написать из аккаунта.</p>
                 <button
                   onClick={handleClose}
                   className="mt-4 text-sm text-accent hover:opacity-80"
@@ -116,8 +141,27 @@ export function SupportWidget() {
                 )}
                 {user && (
                   <p className="text-xs text-[rgba(255,255,255,0.55)] mb-3">
-                    Ответ придёт на {user.email ?? 'ваш email'}
+                    Ответ оператора появится в этом окне.
                   </p>
+                )}
+                {user && thread.length > 0 && (
+                  <div className="mb-3 max-h-48 overflow-y-auto space-y-2">
+                    {thread.map((item) => (
+                      <div
+                        key={item.id}
+                        className={`rounded-xl px-3 py-2 text-xs leading-relaxed ${
+                          item.direction === 'OUT'
+                            ? 'bg-accent/15 text-white'
+                            : 'bg-white/5 text-[rgba(255,255,255,0.75)]'
+                        }`}
+                      >
+                        <p className="mb-1 text-[10px] uppercase tracking-wide text-[rgba(255,255,255,0.4)]">
+                          {item.direction === 'OUT' ? 'Поддержка' : 'Вы'}
+                        </p>
+                        {item.text}
+                      </div>
+                    ))}
+                  </div>
                 )}
                 <textarea
                   placeholder="Опишите вашу проблему или вопрос..."

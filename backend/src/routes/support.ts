@@ -4,7 +4,7 @@ import { prisma } from '../lib/prisma.js';
 import { checkSupportBotSecret } from '../lib/bot-auth.js';
 import {
   getOrCreateOpenTicket, appendUserMessage, appendAdminReply,
-  takeTicket, closeTicket, reopenTicket, findTicketByTopicId,
+  takeTicket, closeTicket, reopenTicket, findTicketByTopicId, listUserThread,
 } from '../services/support-tickets.js';
 
 const messageSchema = z.object({
@@ -32,6 +32,14 @@ const supportRoutes: FastifyPluginAsync = async (fastify) => {
   // (бот шлёт тот же JWT, что и обычные API-запросы сессии пользователя)
   // Без обязательной авторизации (гости пишут без логина) — точечный лимит
   // поверх общего 200/мин, чтобы не заспамить очередь тикетов с одного IP.
+  // Ответы оператора из группы поддержки. У посетителя сайта нет Telegram,
+  // поэтому релей в бота невозможен — переписка читается отсюда.
+  fastify.get('/support/thread', { preHandler: [fastify.authenticate] }, async (request) => {
+    const { userId } = request.user;
+    const messages = await listUserThread(userId);
+    return { messages };
+  });
+
   fastify.post('/support/message', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (request, reply) => {
     const body = messageSchema.parse(request.body);
 

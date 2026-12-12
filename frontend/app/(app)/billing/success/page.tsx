@@ -28,8 +28,6 @@ function BillingSuccessContent() {
   const [status, setStatus] = useState<Status>('loading');
 
   useEffect(() => {
-    if (!paymentId) { setStatus('error'); return; }
-
     let mounted = true; // M-20: предотвращаем setState после unmount
     let attempts = 0;
     const MAX = 8;
@@ -37,11 +35,20 @@ function BillingSuccessContent() {
     async function poll() {
       if (!mounted) return;
       try {
-        const data = await api.payments.status(paymentId!);
+        // Вебхук иногда не доходит, а страница возврата открывается без id платежа.
+        // sync спрашивает ЮKassa про недавние неоплаченные счета и включает тариф.
+        const synced = await api.payments.sync();
+        if (!mounted) return;
+        if (synced.applied > 0) {
+          setStatus('succeeded');
+          void useAuthStore.getState().refreshUser();
+          return;
+        }
+        if (!paymentId) { setStatus('pending'); return; }
+        const data = await api.payments.status(paymentId);
         if (!mounted) return;
         if (data.status === 'SUCCEEDED') {
           setStatus('succeeded');
-          // Без этого сайдбар до перезагрузки показывал старый план и баланс, хотя пишем «оплата прошла».
           void useAuthStore.getState().refreshUser();
           return;
         }

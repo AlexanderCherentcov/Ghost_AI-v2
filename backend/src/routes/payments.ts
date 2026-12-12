@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { createPayment, createCasperPayment, processWebhook, PLANS } from '../services/yokassa.js';
+import { createPayment, createCasperPayment, processWebhook, syncPendingPayments, PLANS } from '../services/yokassa.js';
 import { PromoError } from '../services/promo.js';
 import { prisma } from '../lib/prisma.js';
 
@@ -89,6 +89,16 @@ export default async function paymentRoutes(fastify: FastifyInstance) {
       fastify.log.error(err, 'Webhook processing failed');
       return reply.code(400).send({ error: 'Webhook error' });
     }
+  });
+
+  // ── Подтянуть оплату, если вебхук не дошёл ────────────────────────────────
+  fastify.post('/payments/sync', {
+    preHandler: [fastify.authenticate],
+    handler: async (request) => {
+      const { userId } = request.user;
+      const applied = await syncPendingPayments(userId);
+      return { applied };
+    },
   });
 
   // ── Статус платежа ─────────────────────────────────────────────────────────

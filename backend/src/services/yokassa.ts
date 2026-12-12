@@ -202,8 +202,14 @@ export async function processWebhook(body: unknown): Promise<void> {
   if (!YOKASSA_ID_PATTERN.test(paymentId)) return;
   const verifyRes = await yokassaAxios.get(`${YOKASSA_BASE}/payments/${encodeURIComponent(paymentId)}`, {
     headers: yokassaHeaders(crypto.randomUUID()),
-  }).catch(() => null);
-  if (!verifyRes || verifyRes.data?.status !== 'succeeded') return;
+  }).catch((err: any) => {
+    console.error('[yokassa] verify request failed:', err?.message ?? err);
+    return null;
+  });
+  if (!verifyRes || verifyRes.data?.status !== 'succeeded') {
+    if (verifyRes) console.error('[yokassa] payment not succeeded:', verifyRes.data?.status);
+    return;
+  }
 
   const payment = await prisma.payment.findUnique({ where: { yokassaId: paymentId } });
   if (!payment) return;
@@ -298,6 +304,27 @@ export async function processWebhook(body: unknown): Promise<void> {
       billing:  (payment.billing ?? 'MONTHLY').toLowerCase(),
     }).catch(() => {});
   }
+}
+
+/**
+ * Возврат с ЮKassa попадает на /billing/success без id платежа, а вебхук может
+ * не дойти. Подтягиваем недавние PENDING этого пользователя и проводим их тем
+ * же путём, что вебхук: повторный вызов ничего не начисляет второй раз.
+ */
+export async function syncPendingPayments(userId: string): Promise<number> {
+  const since = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
+  const pending = await prisma.payment.findMany({
+    where: { userId, status: 'PENDING', createdAt: { gte: since } },
+    orderBy: { createdAt: 'asc' },
+    select: { id: true, yokassaId: true },
+  });
+  let applied = 0;
+  for (const payment of pending) {
+    await processWebhook({ type: 'payment.succeeded', object: { id: payment.yokassaId } });
+    const fresh = await prisma.payment.findUnique({ where: { id: payment.id }, select: { status: true } });
+    if (fresh?.status === 'SUCCEEDED') applied += 1;
+  }
+  return applied;
 }
 
 // ─── Возврат оплаты — отзываем выданное ────────────────────────────────────────

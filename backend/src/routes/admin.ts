@@ -9,7 +9,7 @@ import { createPromoCode, deletePromoCode, normalizePromoCode, PromoError } from
 import { checkAdminSecret } from '../lib/bot-auth.js';
 import { USAGE_COUNTERS_SELECT } from '../lib/user-select.js';
 import { getMaintenanceState, setMaintenanceState } from '../lib/maintenance.js';
-import { maintenanceNotice, publishNotice } from '../services/inbox.js';
+import { maintenanceNotice, publishNoticeAndBroadcast } from '../services/inbox.js';
 import { moscowDayStart, moscowMonthStart } from '../lib/msk-day.js';
 import { CHAT_MODELS } from '../config/models.js';
 import {
@@ -48,6 +48,11 @@ const banSchema = z.object({
 const maintenanceSchema = z.object({
   active: z.boolean(),
   until:  z.string().datetime().nullable().optional(),
+});
+
+const noticeSchema = z.object({
+  title: z.string().trim().min(1).max(80),
+  body: z.string().trim().min(1).max(2000),
 });
 
 const createPromoSchema = z.object({
@@ -514,21 +519,29 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
     };
     await setMaintenanceState(state);
     const notice = maintenanceNotice(state.active, state.until);
-    await publishNotice('maintenance', notice.title, notice.body).catch((err: unknown) => {
+    const published = await publishNoticeAndBroadcast('maintenance', notice.title, notice.body).catch((err: unknown) => {
       request.log.error({ err }, 'не удалось записать сообщение о техработах');
+      return null;
     });
-    return reply.send({ ok: true, ...state });
+    return reply.send({ ok: true, ...state, telegram: published?.telegram ?? { queued: false } });
   });
 
-  // ── POST /api/admin/news — новость во вкладку «Новости» на сайте ───────────
+  // ── POST /api/admin/news — новость на сайт и в бота GhostLine ───────────────
   fastify.post('/admin/news', async (request, reply) => {
     if (!checkAdminSecret(request, reply)) return;
-    const body = z.object({
-      title: z.string().trim().min(1).max(80),
-      body: z.string().trim().min(1).max(2000),
+    const body = noticeSchema.parse(request.body);
+    const published = await publishNoticeAndBroadcast('news', body.title, body.body);
+    return reply.send({ ok: true, ...published });
+  });
+
+  // Объявление без закрытия сайта: вкладка «Новости» и личные сообщения бота GhostLine.
+  fastify.post('/admin/broadcast', async (request, reply) => {
+    if (!checkAdminSecret(request, reply)) return;
+    const body = noticeSchema.extend({
+      kind: z.enum(['news', 'maintenance']),
     }).parse(request.body);
-    const notice = await publishNotice('news', body.title, body.body);
-    return reply.send({ ok: true, id: notice.id });
+    const published = await publishNoticeAndBroadcast(body.kind, body.title, body.body);
+    return reply.send({ ok: true, ...published });
   });
 };
 

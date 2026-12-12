@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isInboxTab, maintenanceNotice } from './inbox.js';
+import { escapeTelegramHtml, isInboxTab, maintenanceNotice, noticeTelegramHtml } from './inbox.js';
 
 describe('вкладки сообщений', () => {
   it('принимает только поддержку и новости', () => {
@@ -20,5 +20,12 @@ describe('текст техработ', () => {
     const text = maintenanceNotice(false, null);
     expect(text.title).toBe('Технические работы закончились');
     expect(text.body).toContain('обычном режиме');
+  });
+});
+
+describe('текст рассылки в бота', () => {
+  it('заголовок жирный, а символы из текста не становятся разметкой', () => {
+    expect(escapeTelegramHtml('a < b & c')).toBe('a &lt; b &amp; c');
+    expect(noticeTelegramHtml('Новость', 'Скидка <10%')).toBe('<b>Новость</b>\nСкидка &lt;10%');
   });
 });

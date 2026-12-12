@@ -15,13 +15,14 @@ export const KB_STATS    = '📊 Статистика';
 export const KB_PROMOS   = '🎟 Промокоды';
 export const KB_HEALTH   = '🏥 Здоровье';
 export const KB_SERVER   = '🔧 Сервер';
-export const KB_MAINT    = '🚧 Тех.работы';
+export const KB_MAINT     = '🚧 Тех.работы';
+export const KB_BROADCAST = '📣 Рассылка';
 
 export const ADMIN_KEYBOARD = new Keyboard()
   .text(KB_START).text(KB_STATS).row()
   .text(KB_USERS).text(KB_PROMOS).row()
   .text(KB_HEALTH).text(KB_SERVER).row()
-  .text(KB_MAINT)
+  .text(KB_MAINT).text(KB_BROADCAST)
   .resized()
   .persistent();
 
@@ -34,7 +35,23 @@ export function mainKb(): InlineKeyboard {
     .text('🏥 Здоровье', 'health')
     .row()
     .text('🔧 Сервер', 'server_menu')
-    .text('🚧 Тех.работы', 'maint_menu');
+    .text('🚧 Тех.работы', 'maint_menu')
+    .row()
+    .text('📣 Рассылка', 'bcast_menu');
+}
+
+export function broadcastKindKb(): InlineKeyboard {
+  return new InlineKeyboard()
+    .text('Новость', 'bcast:news')
+    .text('Тех.работы', 'bcast:maint')
+    .row()
+    .text('⬅ Меню', 'menu');
+}
+
+export function broadcastConfirmKb(): InlineKeyboard {
+  return new InlineKeyboard()
+    .text('Отправить', 'bcast:go')
+    .text('Отмена', 'bcast:no');
 }
 
 // ─── Тех.работы ──────────────────────────────────────────────────────────────

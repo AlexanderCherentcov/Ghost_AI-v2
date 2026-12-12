@@ -21,7 +21,8 @@
  *   /restart <svc>  — перезапуск контейнера
  *   /logs [svc] [n] — последние N строк логов
  *   /sys            — CPU / RAM контейнеров
- *   /news                           — новость во вкладку «Новости» на сайте
+ *   /news                           — новость на сайт и в бота GhostLine
+ *   /broadcast                      — новость или техработы: сайт и бот, без закрытия сайта
  *   /maintenance                    — статус тех.работ
  *   /maintenance off                — выключить
  *   /maintenance HH:MM              — включить до HH:MM МСК сегодня (или завтра, если время уже прошло)
@@ -38,7 +39,8 @@ import { esc, fmtUser, fmtUserList, fmtStats, quickStats, fmtHealth, fmtPromoSho
 import {
   mainKb, promoListKb, promoDetailKb, userKb, planKb, userListKb, serverKb, maintenanceKb,
   statsKb, usageKb, type StatsPeriod,
-  ADMIN_KEYBOARD, KB_START, KB_USERS, KB_STATS, KB_PROMOS, KB_HEALTH, KB_SERVER, KB_MAINT,
+  broadcastKindKb, broadcastConfirmKb,
+  ADMIN_KEYBOARD, KB_START, KB_USERS, KB_STATS, KB_PROMOS, KB_HEALTH, KB_SERVER, KB_MAINT, KB_BROADCAST,
 } from './lib/admin-keyboards.js';
 import { telegramClientOptions } from './lib/telegram-proxy.js';
 
@@ -396,8 +398,13 @@ async function sendMaintenanceMenu(ctx: any, edit = false): Promise<void> {
 
 async function setMaintenance(ctx: any, active: boolean, until: Date | null, edit = false): Promise<void> {
   try {
-    await api.post('/maintenance', { active, until: until ? until.toISOString() : null });
+    const { data } = await api.post('/maintenance', { active, until: until ? until.toISOString() : null });
     await sendMaintenanceMenu(ctx, edit);
+    if (data?.telegram?.queued) {
+      await ctx.reply('Сообщение также уходит пользователям в бота GhostLine. Итог придёт сюда.');
+    } else {
+      await ctx.reply('На сайте записано. В бота не ушло: нет токена бота GhostLine.');
+    }
   } catch (err: any) {
     await ctx.reply(`❌ Ошибка: ${apiErrorMessage(err)}`);
   }
@@ -414,11 +421,87 @@ bot.command('news', async (ctx) => {
   const body = (rest.length ? rest.join('\n').trim() : first).slice(0, 2000);
   if (!body) { await ctx.reply('❌ Пустой текст'); return; }
   try {
-    await api.post('/news', { title, body });
-    await ctx.reply('✅ Новость опубликована во вкладке «Новости».');
+    const { data } = await api.post('/news', { title, body });
+    await ctx.reply(data?.telegram?.queued
+      ? '✅ Новость на сайте и уходит пользователям в бота GhostLine. Итог придёт сюда.'
+      : '✅ Новость на сайте. В бота не ушло: нет токена бота GhostLine.');
   } catch (err: any) {
     await ctx.reply(`❌ ${apiErrorMessage(err)}`);
   }
+});
+
+type BroadcastKind = 'news' | 'maintenance';
+type BroadcastDraft = { kind: BroadcastKind; phase: 'text' | 'confirm'; title?: string; body?: string };
+const broadcastDrafts = new Map<string, BroadcastDraft>();
+
+function broadcastAdminId(ctx: { from?: { id?: number } }): string {
+  return String(ctx.from?.id ?? '');
+}
+
+function parseBroadcastText(raw: string): { title: string; body: string } | null {
+  const text = raw.trim();
+  if (!text) return null;
+  const nl = text.indexOf('\n');
+  if (nl === -1) return { title: text.slice(0, 80), body: text.slice(0, 2000) };
+  const title = text.slice(0, nl).trim().slice(0, 80);
+  const body = text.slice(nl + 1).trim().slice(0, 2000);
+  if (!title || !body) return null;
+  return { title, body };
+}
+
+const BROADCAST_HINT =
+  'Первая строка — заголовок, дальше — текст. Одной строкой тоже можно.\n\n' +
+  'Сообщение появится во вкладке «Новости» на сайте и уйдёт всем пользователям в бота GhostLine. ' +
+  'Сайт при этом не закрывается. Закрыть сайт — кнопка «Тех.работы».';
+
+async function sendBroadcastMenu(ctx: any): Promise<void> {
+  broadcastDrafts.delete(broadcastAdminId(ctx));
+  await ctx.reply('Что разослать на сайт и в бота GhostLine?', { reply_markup: broadcastKindKb() });
+}
+
+async function askBroadcastText(ctx: any, kind: BroadcastKind): Promise<void> {
+  broadcastDrafts.set(broadcastAdminId(ctx), { kind, phase: 'text' });
+  const label = kind === 'news' ? 'новость' : 'сообщение о техработах';
+  await ctx.reply(`Пришлите ${label}.\n\n${BROADCAST_HINT}`);
+}
+
+bot.command('broadcast', async (ctx) => {
+  await ctx.reply('Меню внизу обновлено.', { reply_markup: ADMIN_KEYBOARD });
+  await sendBroadcastMenu(ctx);
+});
+
+bot.callbackQuery('bcast_menu', async (ctx) => {
+  await ctx.answerCallbackQuery();
+  await sendBroadcastMenu(ctx);
+});
+
+bot.callbackQuery(/^bcast:(news|maint)$/, async (ctx) => {
+  await ctx.answerCallbackQuery();
+  await askBroadcastText(ctx, ctx.match[1] === 'news' ? 'news' : 'maintenance');
+});
+
+bot.callbackQuery('bcast:go', async (ctx) => {
+  const draft = broadcastDrafts.get(broadcastAdminId(ctx));
+  if (!draft || draft.phase !== 'confirm' || !draft.title || !draft.body) {
+    await ctx.answerCallbackQuery('Сначала пришлите текст');
+    return;
+  }
+  broadcastDrafts.delete(broadcastAdminId(ctx));
+  await ctx.answerCallbackQuery('Отправляю...');
+  try {
+    const { data } = await api.post('/broadcast', { kind: draft.kind, title: draft.title, body: draft.body });
+    await ctx.reply(data?.telegram?.queued
+      ? '✅ На сайте опубликовано. В бота GhostLine уходит сейчас, итог придёт отдельным сообщением.'
+      : '✅ На сайте опубликовано. В бота не ушло: нет токена бота GhostLine.');
+  } catch (err: any) {
+    await ctx.reply(`❌ ${apiErrorMessage(err)}`);
+  }
+});
+
+bot.callbackQuery('bcast:no', async (ctx) => {
+  broadcastDrafts.delete(broadcastAdminId(ctx));
+  await ctx.answerCallbackQuery('Отменено');
+  await ctx.reply('Рассылка отменена.');
 });
 
 bot.command('maintenance', async (ctx) => {
@@ -508,6 +591,7 @@ bot.command('sys', async (ctx) => {
 // ─── Callback queries ─────────────────────────────────────────────────────────
 
 bot.callbackQuery('menu', async (ctx) => {
+  broadcastDrafts.delete(broadcastAdminId(ctx));
   await ctx.answerCallbackQuery();
   try {
     const text = await quickStats();
@@ -869,13 +953,28 @@ bot.callbackQuery(/^logs:([^:]+):(\d+)$/, async (ctx) => {
 
 bot.on('message:text', async (ctx) => {
   const text = ctx.message.text;
-  if (text === KB_START)  { await sendMainMenu(ctx);      return; }
-  if (text === KB_USERS)  { await sendUsersPage(ctx, 1);  return; }
-  if (text === KB_STATS)  { await sendStatsMsg(ctx);      return; }
-  if (text === KB_PROMOS) { await sendPromosPage(ctx, 1); return; }
-  if (text === KB_HEALTH) { await sendHealthMsg(ctx);     return; }
-  if (text === KB_SERVER) { await sendServerMenu(ctx);    return; }
-  if (text === KB_MAINT)  { await sendMaintenanceMenu(ctx); return; }
+  const menu = text === KB_START || text === KB_USERS || text === KB_STATS || text === KB_PROMOS
+    || text === KB_HEALTH || text === KB_SERVER || text === KB_MAINT || text === KB_BROADCAST;
+  if (menu) broadcastDrafts.delete(broadcastAdminId(ctx));
+  if (text === KB_START)     { await sendMainMenu(ctx);      return; }
+  if (text === KB_USERS)     { await sendUsersPage(ctx, 1);  return; }
+  if (text === KB_STATS)     { await sendStatsMsg(ctx);      return; }
+  if (text === KB_PROMOS)    { await sendPromosPage(ctx, 1); return; }
+  if (text === KB_HEALTH)    { await sendHealthMsg(ctx);     return; }
+  if (text === KB_SERVER)    { await sendServerMenu(ctx);    return; }
+  if (text === KB_MAINT)     { await sendMaintenanceMenu(ctx); return; }
+  if (text === KB_BROADCAST) { await sendBroadcastMenu(ctx); return; }
+
+  const draft = broadcastDrafts.get(broadcastAdminId(ctx));
+  if (draft?.phase !== 'text') return;
+  const parsed = parseBroadcastText(text);
+  if (!parsed) { await ctx.reply('❌ Пустой текст'); return; }
+  broadcastDrafts.set(broadcastAdminId(ctx), { kind: draft.kind, phase: 'confirm', ...parsed });
+  const kindLabel = draft.kind === 'news' ? 'Новость' : 'Тех.работы';
+  await ctx.reply(
+    `<b>${kindLabel}</b>\n<b>${esc(parsed.title)}</b>\n${esc(parsed.body)}\n\nОтправить на сайт и в бота GhostLine?`,
+    { parse_mode: 'HTML', reply_markup: broadcastConfirmKb() },
+  );
 });
 
 // ─── Error handler ────────────────────────────────────────────────────────────

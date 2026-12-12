@@ -5,6 +5,8 @@
  */
 
 import { prisma } from '../lib/prisma.js';
+import { callTelegramApi } from '../lib/telegram-api.js';
+import { notifyAdmins } from './admin-notify.js';
 
 export type InboxTab = 'support' | 'news';
 
@@ -77,6 +79,62 @@ export async function loadInbox(userId: string) {
 export async function inboxSummary(userId: string) {
   const data = await loadInbox(userId);
   return { supportUnread: data.supportUnread, newsUnread: data.newsUnread };
+}
+
+export function escapeTelegramHtml(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+/** Текст для бота GhostLine. Заголовок жирным, тело как есть, без HTML из ввода админа. */
+export function noticeTelegramHtml(title: string, body: string): string {
+  return `<b>${escapeTelegramHtml(title)}</b>\n${escapeTelegramHtml(body)}`;
+}
+
+const BROADCAST_GAP_MS = 40;
+
+export function queueUserBroadcast(title: string, body: string): { queued: boolean; reason?: string } {
+  const token = process.env.TELEGRAM_BOT_TOKEN ?? '';
+  if (!token) return { queued: false, reason: 'не задан токен бота GhostLine' };
+  void deliverUserBroadcast(token, title, body).catch((err: unknown) => {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error('[Broadcast] failed:', message);
+  });
+  return { queued: true };
+}
+
+async function deliverUserBroadcast(token: string, title: string, body: string): Promise<void> {
+  const users = await prisma.user.findMany({
+    where: { NOT: { telegramId: null } },
+    select: { telegramId: true },
+  });
+  const ids = users.map((u) => u.telegramId).filter((id): id is string => Boolean(id));
+  const text = noticeTelegramHtml(title, body);
+  let sent = 0;
+  let failed = 0;
+  for (const chatId of ids) {
+    try {
+      await callTelegramApi(token, 'sendMessage', {
+        chat_id: chatId,
+        text,
+        parse_mode: 'HTML',
+        disable_web_page_preview: true,
+      });
+      sent += 1;
+    } catch {
+      failed += 1;
+    }
+    await new Promise((resolve) => setTimeout(resolve, BROADCAST_GAP_MS));
+  }
+  const line = ids.length === 0
+    ? 'В бота GhostLine некому отправить: нет пользователей с Telegram.'
+    : `В бота GhostLine: отправлено ${sent} из ${ids.length}, не дошло ${failed}.`;
+  await notifyAdmins(`📣 <b>Рассылка</b>\n${escapeTelegramHtml(title)}\n${line}`);
+}
+
+export async function publishNoticeAndBroadcast(kind: 'news' | 'maintenance', title: string, body: string) {
+  const notice = await publishNotice(kind, title, body);
+  const telegram = queueUserBroadcast(notice.title, notice.body);
+  return { id: notice.id, telegram };
 }
 
 export async function markInboxRead(userId: string, tab: InboxTab) {

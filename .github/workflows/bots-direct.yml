@@ -1,0 +1,46 @@
+name: Bots direct
+
+on:
+  push:
+    branches: [cursor/proxy-check-e627]
+
+jobs:
+  restart:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Restart bots without the dead proxy
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: 45.15.179.195
+          username: root
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          command_timeout: 4m
+          script: |
+            set -e
+            cd /root/ghostline_v2/infra
+            cat > /tmp/ghostline-bots-direct.yml <<'YAML'
+            services:
+              bot:
+                environment:
+                  HTTPS_PROXY: ""
+                  HTTP_PROXY: ""
+              admin-bot:
+                environment:
+                  HTTPS_PROXY: ""
+                  HTTP_PROXY: ""
+              support-bot:
+                environment:
+                  HTTPS_PROXY: ""
+                  HTTP_PROXY: ""
+            YAML
+            docker compose -f docker-compose.yml -f /tmp/ghostline-bots-direct.yml up -d --no-deps bot admin-bot support-bot
+            rm -f /tmp/ghostline-bots-direct.yml
+            sleep 8
+            echo '--- status ---'
+            docker ps --format '{{.Names}} {{.Status}}' | grep bot | sort
+            echo '--- logs ---'
+            for c in infra-bot-1 infra-admin-bot-1 infra-support-bot-1; do
+              echo "== $c =="
+              docker logs --since 2m "$c" 2>&1 | grep -Ei 'Running as|Starting|TelegramProxy|Fatal|error' | grep -viE 'token=|bot[0-9]+:' | tail -8
+            done
+            echo '--- done ---'
